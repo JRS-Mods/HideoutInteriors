@@ -102,8 +102,10 @@ namespace HideoutInteriors
                 if (!ValidItem(p)) continue;
                 if (p.Owner == null) p.Owner = p.WithArea ? AreaTypeOf(entry.Key) : "";
                 if (itemLayout.TryGetValue(entry.Key, out ItemPlacement now) && SameJson(now, p)) continue;
-                itemLayout[entry.Key] = p;
                 Transform t = Resolve(entry.Key);
+                // A layout made before the game's display slots were left alone: those stay as the game has them.
+                if (t != null && GameSlot(t)) continue;
+                itemLayout[entry.Key] = p;
                 if (t == null) continue;
                 // Sized before and not in this state: the game's size again.
                 if (p.Scale == null && itemSizes.ContainsKey(t)) { SetSize(t, Vector3.one); itemSizes.Remove(t); }

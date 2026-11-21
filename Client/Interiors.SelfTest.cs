@@ -602,6 +602,65 @@ namespace HideoutInteriors
             });
             yield return null;
 
+            // ---- the game's display slots: the gear rack's mannequins, the Hall of Fame's dogtags ----------------
+            var slotHolders = new List<(Transform holder, HideoutArea area, string key)>();
+            Step("game slots", () =>
+            {
+                var spawns = style.scene.GetRootGameObjects().SelectMany(r => r.GetComponentsInChildren<StashItemModelSpawnPoint>(true)).ToList();
+                var models = style.scene.GetRootGameObjects().SelectMany(r => r.GetComponentsInChildren<StashItemModel>(true)).ToList();
+                Note($"Display slots: {spawns.Count} spawn point(s), {models.Count} model(s) in them; by area: "
+                    + string.Join(", ", spawns.GroupBy(s => s.GetComponentInParent<HideoutArea>(true)?.Data?.Template?.Type.ToString() ?? "none")
+                        .Select(g => $"{g.Key} {g.Count()} ({g.Sum(s => s.GetComponentsInChildren<StashItemModel>(true).Length)} filled)")));
+                if (spawns.Count == 0) { Note("SKIP no display slots in this hideout."); return; }
+                foreach (StashItemModel m in models)
+                    Note($"  model {PathOf(m.transform)} {m.GetType().Name} active={m.gameObject.activeInHierarchy} shown={m.GetComponentsInChildren<Renderer>(true).Count(r => r.enabled)}/{m.GetComponentsInChildren<Renderer>(true).Length}");
+                Check("a click on a mannequin or a dogtag picks nothing", models.All(m => m.GetComponentsInChildren<Renderer>(true).All(r => ItemOf(r.transform, out _) == null)));
+                Check("none of them is among the things to pick (Ctrl+A, the box)", !ShowingThings().Any(t => t.GetComponent<DecorTag>() == null && GameSlot(t)));
+                foreach (StashItemModelSpawnPoint s in spawns)
+                {
+                    Transform holder = ThingOf(s.transform, out HideoutArea area);
+                    string key = holder != null ? ItemKey(area, holder) : null;
+                    if (key != null && !slotHolders.Any(h => h.holder == holder)) slotHolders.Add((holder, area, key));
+                }
+                Note("What holds them: " + string.Join(", ", slotHolders.Select(h => h.key)));
+                ClearSelection();
+                foreach (var h in slotHolders) Select(h.holder);
+                Check("and what holds them can't be selected", selection.Count == 0, $"{selection.Count} selected");
+            });
+            yield return null;
+            // As 1.0.0 left it for whoever lost their mannequins: what holds them hidden and kept that way.
+            Step("game slots healed", () =>
+            {
+                if (slotHolders.Count == 0) { Note("SKIP nothing holds a display slot."); return; }
+                var shownBefore = slotHolders.ToDictionary(h => h.holder, h => h.holder.GetComponentsInChildren<Renderer>(true).Count(r => r.enabled));
+                foreach (var h in slotHolders)
+                {
+                    Remember(h.holder);
+                    SetHidden(h.holder, true);
+                    Vector3 p = h.holder.position; Quaternion q = h.holder.rotation;
+                    itemLayout[h.key] = new ItemPlacement { Owner = "", Position = new[] { p.x, p.y, p.z }, Rotation = new[] { q.x, q.y, q.z, q.w }, Hidden = true };
+                }
+                SaveItems();
+                foreach (var a in slotHolders.Select(h => h.area).Distinct()) PlaceItems(a);
+                Check("hidden by an old version, they're shown again when the hideout loads", slotHolders.All(h => !hiddenParts.ContainsKey(h.holder) && h.holder.GetComponentsInChildren<Renderer>(true).Count(r => r.enabled) == shownBefore[h.holder]),
+                    $"{shownBefore.Values.Sum()} part(s) showing before");
+                Check("and forgotten, in the file too", slotHolders.All(h => !itemLayout.ContainsKey(h.key) && !File.ReadAllText(itemsFile).Contains(h.key.Replace("\\", "\\\\"))));
+                // A layout saved with them hidden doesn't hide them again.
+                Snapshot old = JsonConvert.DeserializeObject<Snapshot>(StateNow());
+                foreach (var h in slotHolders) old.Items[h.key] = new ItemPlacement { Owner = "", Position = new[] { 0f, -50f, 0f }, Rotation = new[] { 0f, 0f, 0f, 1f }, Hidden = true };
+                ApplyState(JsonConvert.SerializeObject(old));
+                Check("an old layout loaded leaves them as the game has them", slotHolders.All(h => !itemLayout.ContainsKey(h.key) && !hiddenParts.ContainsKey(h.holder) && h.holder.position.y > -40));
+            });
+            // A look at each: what holds them on the level that's showing (the area itself if that's empty).
+            foreach (var g in slotHolders.GroupBy(x => x.area))
+            {
+                Transform look = g.Select(x => x.holder).FirstOrDefault(x => x.gameObject.activeInHierarchy && Bounds(x, out _)) ?? g.Key?.transform ?? g.First().holder;
+                Step("slot view", () => { ClearSelection(); selection.Add(look); SetView(ViewKind.Orbit); ClearSelection(); Outlines(); });
+                yield return Wait(2f);
+                yield return Shot("09b_slots_" + (g.Key?.Data?.Template?.Type.ToString() ?? "area"));
+            }
+            if (slotHolders.Count > 0) { Step("slot view off", ExitView); yield return Wait(1f); }
+
             // ---- camera views -----------------------------------------------------------------------------------
             TestSelect(put[0]);
             foreach (ViewKind kind in new[] { ViewKind.Orbit, ViewKind.Front, ViewKind.Side, ViewKind.Top })

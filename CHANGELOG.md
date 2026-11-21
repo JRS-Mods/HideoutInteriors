@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.1.0
+
+Requires SPT 4.1.x. Client-side only. Install over 1.0.0: everything you've moved, hidden or placed is kept.
+
+### Added
+
+- **Other mods' areas.** A mod can make something it builds in the hideout an area of decor mode's (`HideoutInteriorsApi.AddArea`). K9 Companion does this for each dog's kennel: its bed, bowls and furniture can be moved, turned, resized and hidden like the hideout's own things. They stay with their area: where you put them is saved against it, so they go wherever that mod moves it. They can't be copied or given to another area, and the status line says whose they are ("Rex's kennel").
+
+### Fixed
+
+- **The game's display slots are left alone.** The gear rack's mannequins and the gear on them, the Hall of Fame's dogtags, the weapon racks' guns and the customization's posters and statuettes can no longer be picked, hidden or moved (hidden or moved, a mannequin was gone and couldn't be clicked any more). Any of them moved or hidden in an older version goes back where the game has it.
+
 ## 1.0.0
 
 Requires SPT 4.1.x. Client-side only (the Fika co-op support is included). You can install it over 0.2.0: everything you've moved, hidden or placed is kept.

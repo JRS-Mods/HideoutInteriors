@@ -35,5 +35,19 @@ namespace HideoutInteriors
 
         /// <summary>The ones of yours (by the key you added it with) placed in the hideout or the raid's copy of it right now.</summary>
         public static System.Collections.Generic.List<UnityEngine.Transform> DecorOf(string key) => Interiors.PlacedExtras(key);
+
+        /// <summary>
+        /// An area of your mod's in the hideout (a kennel, a workbench): <paramref name="root"/>'s children with something
+        /// to see are each a thing that decor mode can move, turn, size or hide, like the hideout's own. Where they're put
+        /// is kept against <paramref name="root"/> under <paramref name="key"/> (with the playing profile), so they go
+        /// wherever you move the root, and stay with this area (they're never given to another, and can't be copied).
+        /// Call it each time the root's children are built (every hideout visit, after a rebuild): what was kept is put
+        /// back then. Name the children the same each time; children of the same name are told apart by their order.
+        /// <paramref name="name"/> is what decor mode calls the area ("Rex's kennel").
+        /// </summary>
+        public static void AddArea(string key, string name, UnityEngine.Transform root) => Interiors.AddModArea(key, name, root);
+
+        /// <summary>The area added with <paramref name="key"/> is gone (what was kept for it is kept for next time).</summary>
+        public static void RemoveArea(string key) => Interiors.RemoveModArea(key);
     }
 }

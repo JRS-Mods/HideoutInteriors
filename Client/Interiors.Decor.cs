@@ -518,6 +518,7 @@ namespace HideoutInteriors
             string key = null;
             if (t.GetComponent<DecorTag>() == null)
             {
+                if (GameSlot(t)) return;   // the game's display slots are the game's
                 ItemOf(t, out HideoutArea area);
                 key = ItemKey(area, t);
                 if (key == null) return;   // not one of the hideout's own (a room part)
@@ -566,14 +567,16 @@ namespace HideoutInteriors
                 {
                     if (!IsLevel(level) || !level.gameObject.activeInHierarchy) continue;
                     foreach (Transform t in ItemsUnder(level, true))
-                        if (seen.Add(t) && Pickable(t)) yield return t;
+                        if (seen.Add(t) && Pickable(t) && !GameSlot(t)) yield return t;
                 }
             }
             foreach (var (t, _) in OutsideThings(true))
+                if (seen.Add(t) && !GameSlot(t)) yield return t;
+            foreach (Transform t in ModThings(true))
                 if (seen.Add(t)) yield return t;
             if (decorRoot != null)
                 foreach (Transform t in decorRoot.transform)
-                    if (t.gameObject.activeInHierarchy && seen.Add(t)) yield return t;
+                    if (t.gameObject.activeInHierarchy && seen.Add(t) && (t.GetComponent<DecorTag>() != null || !GameSlot(t))) yield return t;
         }
 
         // ---- carrying -----------------------------------------------------------------------------------------
@@ -658,6 +661,11 @@ namespace HideoutInteriors
                 if (source == null) continue;
                 if (tag == null && (!selectionKeys.TryGetValue(t, out string key) || key == null)) continue;
                 string sourceKey = tag != null ? tag.Source : ItemKey(null, t);
+                if (IsModKey(sourceKey))
+                {
+                    EFT.Communications.NotificationManager.DisplayWarningNotification($"{Pretty(t.name)} is part of {ModAreaName(AreaTypeOf(sourceKey))}: it can be moved, but not copied.");
+                    continue;
+                }
                 int limit = ExtraLimit(sourceKey);
                 if (limit > 0)
                 {
@@ -724,7 +732,9 @@ namespace HideoutInteriors
                 DecorTag tag = t.GetComponent<DecorTag>();
                 string key = tag == null && selectionKeys.TryGetValue(t, out string k) ? k : null;
                 string owner;
-                if (how == Belong.None) owner = "";
+                // Another mod's area's thing stays with it.
+                if (IsModKey(key)) owner = AreaTypeOf(key);
+                else if (how == Belong.None) owner = "";
                 else if (how == Belong.Own && tag == null && key != null) owner = OwnerOf(key);
                 else if (how == Belong.Own && tag != null && tag.Id != null && decorLayout.TryGetValue(tag.Id, out DecorRecord r)) owner = r.Owner;
                 else
@@ -1056,7 +1066,7 @@ namespace HideoutInteriors
             {
                 if (t == null) continue;
                 if (t.GetComponent<DecorTag>() != null) KeepDecor(t, owner);
-                else if (selectionKeys.TryGetValue(t, out string key) && key != null) KeepItem(t, key, owner);
+                else if (selectionKeys.TryGetValue(t, out string key) && key != null && !IsModKey(key)) KeepItem(t, key, owner);
                 else continue;
                 n++;
             }

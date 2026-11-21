@@ -201,6 +201,8 @@ For modders: `HideoutInteriorsApi.RaidCopySnapshot()` gives the playing profile'
 
 Other mods can add things of their own to the decor panel: `HideoutInteriorsApi.AddDecor(key, name, kind, make)`, called at startup, puts one under `kind`, where `make` builds the thing the copies are taken from. `kind` is one of the panel's tabs, or a name of the mod's own, which becomes a tab after Other. `AddDecor(key, name, kind, make, limit)` also caps how many a hideout can have: the panel shows "2 of 6" under it and won't put more in. Placed ones are kept under the key, and come back wherever that mod has added it again. `HideoutInteriorsApi.DecorOf(key)` gives the ones placed right now.
 
+A mod can also make something it builds in the hideout an area of decor mode's: `HideoutInteriorsApi.AddArea(key, name, root)`. Each child of `root` with something to see is then a thing decor mode can move, turn, size and hide. Where it's put is saved against `root` under `key` (in the profile's items file), so it goes wherever the mod moves `root`, and it stays with that area: it can't be given to another or copied. Call it again whenever the children are built (each hideout visit, after a rebuild): what was saved is put back then. Children are found by name, and by order where names repeat. `name` is what the status line calls the area. `HideoutInteriorsApi.RemoveArea(key)` drops it (what was saved is kept).
+
 ## Settings
 
 Press **F12** in game and open **JRS-HideoutInteriors**, or edit `BepInEx/config/jrs.hideoutinteriors.cfg`.

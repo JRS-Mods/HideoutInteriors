@@ -123,6 +123,7 @@ namespace HideoutInteriors
         {
             foreach (HideoutArea area in Areas()) PlaceItems(area);
             PlaceSceneItems();
+            PlaceModAreas();
             try { SpawnDecor(); } catch (Exception e) { Plugin.Log.LogWarning("Decorations: " + e.Message); }
         }
 

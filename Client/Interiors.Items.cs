@@ -108,12 +108,21 @@ namespace HideoutInteriors
         }
 
         // The thing a part belongs to: a decoration, a thing set free of every area, or an area's thing (what stands in one
-        // of its level's groups). Null for anything else (walls, floors, the rooms).
+        // of its level's groups). Null for anything else (walls, floors, the rooms, the game's display slots).
         private static Transform ItemOf(Transform part, out HideoutArea area)
+        {
+            Transform thing = ThingOf(part, out area);
+            if (thing != null && thing.GetComponent<DecorTag>() == null && GameSlot(thing)) { area = null; return null; }
+            return thing;
+        }
+
+        private static Transform ThingOf(Transform part, out HideoutArea area)
         {
             area = null;
             DecorTag tag = part.GetComponentInParent<DecorTag>(true);
             if (tag != null) { area = tag.GetComponentInParent<HideoutArea>(true); return tag.transform; }
+            // In another mod's area (a dog's kennel): its thing, or nothing.
+            if (InModArea(part, out Transform modThing, out _)) return modThing;
             if (decorRoot != null && part.IsChildOf(decorRoot.transform))
             {
                 Transform free = part;
@@ -279,6 +288,7 @@ namespace HideoutInteriors
             string type;
             if (area != null) { top = area.transform; type = Key(area); }
             else if (thing.root != thing && IsSceneRoot(thing.root)) { top = thing.root; type = ScenePrefix + top.name; }
+            else if (InModArea(thing, out Transform modThing, out string modType) && modThing == thing) { top = ModRoot(modType); type = modType; }
             else return null;
             return PathKey(top, type, thing);
         }
@@ -324,7 +334,12 @@ namespace HideoutInteriors
             if (IsExtra(key)) return ExtraPattern(key);
             string type = AreaTypeOf(key);
             Transform t;
-            if (IsSceneType(type))
+            if (IsModType(type))
+            {
+                t = ModRoot(type);
+                if (t == null) return null;
+            }
+            else if (IsSceneType(type))
             {
                 string name = type.Substring(ScenePrefix.Length);
                 t = SceneRoots().FirstOrDefault(r => r.name == name);
@@ -374,6 +389,8 @@ namespace HideoutInteriors
         {
             ownerRoot = null;
             if (string.IsNullOrEmpty(owner)) return DecorRoot();
+            // Another mod's area's thing: under its root, kept against it (null while the mod hasn't built it).
+            if (IsModType(owner)) { ownerRoot = ModRoot(owner); return ownerRoot; }
             // One of the scene's own things, kept as the scene has it: where the game had it, in the hideout's space.
             if (IsSceneType(owner)) return originals.TryGetValue(thing, out Origin had) && had.Parent != null ? had.Parent : thing.parent;
             HideoutArea area = AreaByType(owner);
@@ -469,17 +486,29 @@ namespace HideoutInteriors
         {
             if (key == null || itemLayout.Count == 0) return;
             string prefix = key + "/";
+            List<(Transform thing, string key)> gameOwned = null;
             foreach (var entry in itemLayout)
             {
                 if (!entry.Key.StartsWith(prefix, StringComparison.Ordinal)) continue;
                 Transform thing = Resolve(entry.Key);
                 if (thing == null || Carried(thing)) continue;
+                if (GameSlot(thing)) { (gameOwned ??= new List<(Transform, string)>()).Add((thing, entry.Key)); continue; }
                 ApplyItem(thing, entry.Key, entry.Value);
             }
+            // One of the game's display slots kept from before (a mannequin hidden, the Hall of Fame's dogtags moved):
+            // back as the game has it, and forgotten.
+            if (gameOwned == null) return;
+            foreach (var (thing, gone) in gameOwned)
+            {
+                RestoreItem(thing, gone);
+                Plugin.Log.LogInfo($"Decor: {gone} is one of the game's display slots, so it's back where the game has it.");
+            }
+            SaveItems();
         }
 
         private static void ApplyItem(Transform thing, string key, ItemPlacement p)
         {
+            if (GameSlot(thing)) return;
             Remember(thing);
             Transform parent = ParentFor(thing, AreaTypeOf(key), p.Owner, out Transform ownerRoot);
             if (parent == null) return;   // its owner isn't set up yet: next time
@@ -640,6 +669,10 @@ namespace HideoutInteriors
                 best = thing; area = owner; bestSize = Size(b);
                 break;
             }
+            // Other mods' areas' things (a kennel's bowls) mostly have no collider: the ray into their box, before what it hit.
+            float reach = point.HasValue ? Vector3.Distance(ray.origin, point.Value) + .05f : 300f;
+            if (ModThingOnRay(ray, reach, out Transform modThing, out Bounds modBox) && (best == null || Size(modBox) < bestSize))
+            { best = modThing; area = null; bestSize = Size(modBox); }
             if (point == null) return best;
             // The smallest thing that point is in: a magazine lying on the sofa where the mouse is on the magazine, the
             // carpet only where it's on the floor (most small clutter has no collider of its own to touch).

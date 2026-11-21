@@ -124,8 +124,11 @@ namespace HideoutInteriors
 
         // ---- the catalog ---------------------------------------------------------------------------------------
 
-        // The game's customization slots (where the posters and statuettes you own go, set from its Customization
-        // screen) and the models it puts in them. Copied as decor they're a blank stand-in that does nothing.
+        // The game's own display slots and what holds them: the gear rack's mannequins and the gear on them, the Hall of
+        // Fame's dogtags, the weapon racks' guns, the customization's posters and statuettes. The game puts its models
+        // in them and keeps them up to date, so they're never the mod's: not in the panel (copied they're a blank
+        // stand-in that does nothing), not picked in the hideout (hidden or moved, the mannequins were gone and couldn't
+        // be clicked any more), and nothing kept of them is put back (see PlaceItems).
         private static bool GameSlot(Transform t) =>
             t.GetComponentInParent<StashItemModelSpawnPoint>(true) != null || t.GetComponentInParent<StashItemModel>(true) != null
             || t.GetComponentInChildren<StashItemModelSpawnPoint>(true) != null || t.GetComponentInChildren<StashItemModel>(true) != null;
@@ -196,6 +199,8 @@ namespace HideoutInteriors
             foreach (GameObject root in style.scene.GetRootGameObjects())
             {
                 if (root == null || root.name.StartsWith("Hideout extensions", StringComparison.OrdinalIgnoreCase) || root.name.StartsWith("Hideout Interiors", StringComparison.OrdinalIgnoreCase)) continue;
+                // Other mods' areas: their things are theirs, not the panel's to copy.
+                if (IsModRoot(root.transform)) continue;
                 RestUnder(root.transform, root.name == "STYLE", seen, had, 0);
             }
         }
@@ -791,6 +796,7 @@ namespace HideoutInteriors
         {
             if (string.IsNullOrEmpty(type)) return "no area";
             if (IsSceneType(type)) return "the hideout (no area)";
+            if (IsModType(type)) return ModAreaName(type);
             HideoutArea area = AreaByType(type);
             return area != null ? Name(area) : type;
         }

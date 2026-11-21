@@ -565,7 +565,8 @@ namespace HideoutInteriors
             {
                 DecorTag tag = t.GetComponent<DecorTag>();
                 string source = tag != null ? tag.Source : ThingKey(t);
-                if (source == null) continue;
+                // Another mod's area's things aren't copied.
+                if (source == null || IsModKey(source)) continue;
                 Vector3 at = t.position - pivot;
                 Quaternion turn = t.rotation;
                 var record = new DecorRecord
