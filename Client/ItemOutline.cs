@@ -41,13 +41,23 @@ namespace HideoutInteriors
                 foreach (Renderer r in t.GetComponentsInChildren<Renderer>(false))
                 {
                     if (!r.enabled) continue;
-                    if (r is SkinnedMeshRenderer smr) list.Add(new HighLightMesh.Part(null, smr.transform, smr));
+                    // The game's part copies a skin's mesh as it's made: with none, that threw and shut decor mode.
+                    if (r is SkinnedMeshRenderer smr) { if (smr.sharedMesh != null) list.Add(new HighLightMesh.Part(null, smr.transform, smr)); }
                     else if (r is MeshRenderer && r.shadowCastingMode != ShadowCastingMode.ShadowsOnly && r.TryGetComponent(out MeshFilter f) && f.sharedMesh != null)
                         list.Add(new HighLightMesh.Part(f.sharedMesh, r.transform));
                 }
             }
+            DropBaked();
             ours = list.ToArray();
             Apply();
+        }
+
+        // The game's part for a skinned thing (a cat, a mannequin) bakes it into a mesh of its own, which nothing
+        // destroys: one was left behind each time the mouse went onto one and off again.
+        private static void DropBaked()
+        {
+            foreach (HighLightMesh.Part p in ours)
+                if (p != null && !ReferenceEquals(p._smr, null) && p._mesh != null) UnityEngine.Object.Destroy(p._mesh);
         }
 
         /// <summary>Every frame: our things are outlined unless the game is outlining one of its areas.</summary>
@@ -56,7 +66,8 @@ namespace HideoutInteriors
             HighLightMesh line = null;
             try { line = EFT.CameraControl.CameraManager.Instance?.MeshHighlighter; } catch (Exception) { }
             if (line == null) return;
-            bool mine = holder != null && line.Target == holder;
+            // Ours even once our target's gone with the hideout's scene (it's the game's camera's, which stays).
+            bool mine = !ReferenceEquals(holder, null) && ReferenceEquals(line.Target, holder);
             if (ours.Length == 0)
             {
                 if (mine) Release(line);
@@ -86,6 +97,7 @@ namespace HideoutInteriors
         public static void Clear()
         {
             things.Clear();
+            DropBaked();
             ours = new HighLightMesh.Part[0];
             Apply();
         }
@@ -108,6 +120,8 @@ namespace HideoutInteriors
         public float Width, Height;
         public bool Muted;
         public float Volume = 1;
+        // How bright a screen is (of the settings' screen brightness).
+        public float Brightness = 1;
         // A list of pictures or videos it goes through in order (and how long each picture stays), and its frame's style.
         public string[] Playlist;
         public float Interval;

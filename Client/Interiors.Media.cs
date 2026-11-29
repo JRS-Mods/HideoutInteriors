@@ -22,7 +22,9 @@ namespace HideoutInteriors
     /// </summary>
     internal static partial class Interiors
     {
-        internal static ConfigEntry<float> VideoVolume;
+        internal static ConfigEntry<float> VideoVolume, ScreenBrightness;
+        // A screen's own brightness, of the setting: from a fifth to double, in tenths.
+        private const float MinBrightness = .2f, MaxBrightness = 2f;
 
         private const string MediaKind = "Media";
         private const string PosterKey = ExtraPrefix + "hideoutinteriors.poster", ScreenKey = ExtraPrefix + "hideoutinteriors.screen";
@@ -55,6 +57,8 @@ namespace HideoutInteriors
             public int Index;
             public float NextAt;
             public bool Ended;
+            // Its video wouldn't play: a list goes on from it when a picture would have.
+            public bool Failed;
             // Its face, looked for once.
             private Transform face;
             private Renderer faceRenderer;
@@ -78,6 +82,11 @@ namespace HideoutInteriors
             VideoVolume = config.Bind("Decorating", "Video volume", .6f,
                 new ConfigDescription("How loud the videos on TV screens are.", new AcceptableValueRange<float>(0f, 1f)));
             VideoVolume.SettingChanged += (_, __) => { foreach (MediaState s in mediaStates.Values) if (s.Audio != null) s.Audio.volume = Loudness(s); };
+            ScreenBrightness = config.Bind("Decorating", "Screen brightness", .55f,
+                new ConfigDescription("How bright TV screens and computers are (1: the picture at full strength, which the hideout's camera blows out). " +
+                                      "Each screen can be made dimmer or brighter than this from its bar (DIMMER / BRIGHTER, or [ and ] while watching).",
+                                      new AcceptableValueRange<float>(.1f, 1.5f)));
+            ScreenBrightness.SettingChanged += (_, __) => { foreach (MediaState s in mediaStates.Values) Glow(s); };
             extras[PosterKey] = new Extra { Name = "Poster", Kind = MediaKind, Make = () => MediaPattern(false) };
             extras[ScreenKey] = new Extra { Name = "TV screen", Kind = MediaKind, Make = () => MediaPattern(true) };
             extras[ComputerKey] = new Extra { Name = "Computer", Kind = MediaKind, Make = () => MediaPattern(true, computer: true) };
@@ -298,7 +307,7 @@ namespace HideoutInteriors
             }
             StopVideo(state);
             state.Aspect = 0;
-            state.Ended = false;
+            state.Ended = state.Failed = false;
             Blank(state);
             Relayout(state);
             string source = tag.Media;
@@ -364,7 +373,7 @@ namespace HideoutInteriors
                 // A screen gives its own light: the picture is in its glow, not its colour.
                 m.color = new Color(.02f, .02f, .02f);
                 m.SetTexture("_EmissionMap", texture);
-                m.SetColor("_EmissionColor", texture != null ? Color.white : Color.black);
+                m.SetColor("_EmissionColor", texture != null ? Color.white * Brightness(s) : Color.black);
                 if (texture != null) m.EnableKeyword("_EMISSION"); else m.DisableKeyword("_EMISSION");
                 m.globalIlluminationFlags = MaterialGlobalIlluminationFlags.None;
                 if (m.HasProperty("_Glossiness")) m.SetFloat("_Glossiness", .7f);
@@ -375,6 +384,24 @@ namespace HideoutInteriors
                 if (m.HasProperty("_Glossiness")) m.SetFloat("_Glossiness", .08f);
             }
             if (m.HasProperty("_Metallic")) m.SetFloat("_Metallic", 0);
+        }
+
+        // How strongly a screen glows: the settings' brightness, times its own.
+        private static float Brightness(MediaState s) =>
+            ScreenBrightness.Value * (s.Tag.Brightness > 0 ? Mathf.Clamp(s.Tag.Brightness, MinBrightness, MaxBrightness) : 1);
+
+        // A screen's glow set again (the brightness changed); a poster or a screen showing nothing is left as it is.
+        private static void Glow(MediaState s)
+        {
+            if (s == null || !s.Screen || s.Material == null || s.Material.mainTexture == null || !s.Material.HasProperty("_EmissionColor")) return;
+            s.Material.SetColor("_EmissionColor", Color.white * Brightness(s));
+        }
+
+        private static void SetBrightness(MediaState s, float brightness)
+        {
+            if (s == null) return;
+            s.Tag.Brightness = Mathf.Round(Mathf.Clamp(brightness, MinBrightness, MaxBrightness) * 10) / 10;
+            Glow(s);
         }
 
         // Nothing on it (yet): a screen that's off, a blank sheet.
@@ -399,7 +426,8 @@ namespace HideoutInteriors
             var t = new Texture2D(2, 2, TextureFormat.RGBA32, true) { name = "Hideout Interiors " + name };
             try
             {
-                if (!ImageConversion.LoadImage(t, data)) { UnityEngine.Object.Destroy(t); return null; }
+                // Nothing reads a picture's pixels back, so it's kept on the graphics card only (not a second copy in memory).
+                if (!ImageConversion.LoadImage(t, data, true)) { UnityEngine.Object.Destroy(t); return null; }
             }
             catch (Exception) { UnityEngine.Object.Destroy(t); return null; }
             t.wrapMode = TextureWrapMode.Clamp;
@@ -541,6 +569,8 @@ namespace HideoutInteriors
                     int w, h;
                     if (s.Tag.Height > 0) { w = 1280; h = Mathf.Clamp(Mathf.RoundToInt(1280 * size.y / size.x), 64, 2048); }
                     else { w = (int)Mathf.Clamp(p.width, 64, 1920); h = Mathf.Clamp(Mathf.RoundToInt(w / s.Aspect), 64, 2048); }
+                    // Prepared again (played after it had stopped): the last one's target let go, not left behind.
+                    if (s.Target != null) { p.targetTexture = null; s.Target.Release(); UnityEngine.Object.Destroy(s.Target); }
                     s.Target = new RenderTexture(w, h, 0, RenderTextureFormat.ARGB32) { name = "Hideout Interiors video" };
                     s.Target.Create();
                     p.targetTexture = s.Target;
@@ -553,6 +583,7 @@ namespace HideoutInteriors
                 video.errorReceived += (p, message) =>
                 {
                     if (s.Video != p) return;
+                    s.Failed = true;
                     Plugin.Log.LogWarning($"Decor: couldn't play {source}: {message}");
                     EFT.Communications.NotificationManager.DisplayWarningNotification($"Couldn't play {MediaName(source)}: {message}");
                 };
@@ -570,8 +601,8 @@ namespace HideoutInteriors
             s.Video = null; s.Audio = null; s.Target = null;
         }
 
-        // Each frame in the hideout: sound only while you're in it (not in the menus it stays loaded behind), videos
-        // playing again after their area hid and showed them, and what's gone let go of.
+        // Each frame in the hideout: sound and video only while you're in it (not in the menus it stays loaded behind),
+        // videos playing again after their area hid and showed them, and what's gone let go of.
         private static void MediaTick()
         {
             if (mediaStates.Count == 0) return;
@@ -585,12 +616,17 @@ namespace HideoutInteriors
                 if (s.Thing == null) { (gone = gone ?? new List<Transform>()).Add(pair.Key); continue; }
                 if (s.Audio != null) s.Audio.mute = s.Tag.Muted || !now;
                 // A list: the next one when a video's over, or a picture (or a page) has had its time.
-                if (HasList(s.Tag) && s.Thing.gameObject.activeInHierarchy && !IsPaused(s) && s != usingMedia && !(addressTyping && s == barFor))
+                if (now && HasList(s.Tag) && s.Thing.gameObject.activeInHierarchy && !IsPaused(s) && s != usingMedia && !(addressTyping && s == barFor))
                 {
-                    bool due = s.Video != null ? s.Ended : Time.unscaledTime >= s.NextAt;
+                    bool due = s.Video != null && !s.Failed ? s.Ended : Time.unscaledTime >= s.NextAt;
                     if (due) { (next = next ?? new List<MediaState>()).Add(s); continue; }
                 }
-                if (s.Video != null && s.Video.isActiveAndEnabled && s.Video.isPrepared && !s.Video.isPlaying && !s.Paused && !s.Ended) s.Video.Play();
+                if (s.Video != null && s.Video.isActiveAndEnabled && s.Video.isPrepared)
+                {
+                    // Behind the menus nobody sees it: held where it is (and not decoded) until the hideout's back.
+                    if (!now) { if (s.Video.isPlaying) s.Video.Pause(); }
+                    else if (!s.Video.isPlaying && !s.Paused && !s.Ended) s.Video.Play();
+                }
             }
             audible = now;
             if (next != null) foreach (MediaState s in next) ListStep(s, 1);

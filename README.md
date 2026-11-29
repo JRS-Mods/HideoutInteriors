@@ -214,6 +214,7 @@ Press **F12** in game and open **JRS-HideoutInteriors**, or edit `BepInEx/config
 | Decorating | Gizmo thickness | 1 | How thick they are (0.3 to 3). |
 | Decorating | Switch move / turn | G | The key that goes from arrows to rings to size handles. |
 | Decorating | Video volume | 0.6 | How loud the TV screens' videos are at most (0 to 1); each screen's own volume, on its bar, is a part of this. |
+| Decorating | Screen brightness | 0.55 | How bright TV screens and computers are (0.1 to 1.5); each screen's own DIMMER / BRIGHTER on its bar (or [ and ] while watching) is a part of this. |
 | Decorating | Panel size | 1 | How big the decor panel and the line of keys are (0.6 to 1.5). |
 | Decorating | Snapping | Off | What carried things snap to: Off, Grid, Edges or Both (**N** in decor mode). |
 | Decorating | Grid size | 0.25 | The snapping grid's step in metres (0.05 to 2). |

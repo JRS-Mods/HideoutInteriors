@@ -278,6 +278,8 @@ namespace HideoutInteriors
             else if (Input.GetKeyDown(KeyCode.RightArrow)) Seek(s, 10);
             else if (Input.GetKeyDown(KeyCode.UpArrow)) { SetVolume(s, s.Tag.Volume + .1f); KeepMedia(s.Tag); }
             else if (Input.GetKeyDown(KeyCode.DownArrow)) { SetVolume(s, s.Tag.Volume - .1f); KeepMedia(s.Tag); }
+            else if (Input.GetKeyDown(KeyCode.LeftBracket)) { SetBrightness(s, s.Tag.Brightness - .1f); KeepMedia(s.Tag); }
+            else if (Input.GetKeyDown(KeyCode.RightBracket)) { SetBrightness(s, s.Tag.Brightness + .1f); KeepMedia(s.Tag); }
             else if (Input.GetKeyDown(KeyCode.Comma)) StepChannel(s, -1);
             else if (Input.GetKeyDown(KeyCode.Period)) StepChannel(s, 1);
             else return;
@@ -292,7 +294,7 @@ namespace HideoutInteriors
                 return "<b>USING THE COMPUTER</b> · the mouse and keyboard work the page · click the bar's box (Ctrl+L) for an address or a search\nEsc, DONE or a click off the screen: done · wheel: scroll";
             if (s.Page != null)
                 return "<b>WATCHING THE SCREEN</b> · the mouse and keyboard work the page · the bar's box takes a link, or words to search YouTube for\nWHOLE PAGE shows the page round the video (to sign in, to pick another) · Esc, DONE or a click off the screen: done";
-            return "<b>WATCHING THE SCREEN</b> · Space: pause · left / right: skip 10 s · up / down: volume · M: mute · , and .: the channel before / after\nThe bar's box takes a link, a file from the media folder, or words to search YouTube for · Esc, DONE or a click off the screen: done";
+            return "<b>WATCHING THE SCREEN</b> · Space: pause · left / right: skip 10 s · up / down: volume · [ and ]: dimmer / brighter · M: mute · , and .: the channel before / after\nThe bar's box takes a link, a file from the media folder, or words to search YouTube for · Esc, DONE or a click off the screen: done";
         }
 
         // ---- the bar ------------------------------------------------------------------------------------------
@@ -413,6 +415,9 @@ namespace HideoutInteriors
             {
                 BarButton("MUTE", 62, () => { SetMuted(barFor, !barFor.Tag.Muted); KeepMedia(barFor.Tag); }, "MUTE");
                 BarVolume();
+                barX += 8;
+                BarButton("DIMMER", 66, () => { SetBrightness(barFor, barFor.Tag.Brightness - .1f); KeepMedia(barFor.Tag); }, "DIMMER");
+                BarButton("BRIGHTER", 96, () => { SetBrightness(barFor, barFor.Tag.Brightness + .1f); KeepMedia(barFor.Tag); }, "BRIGHTER");
                 barX += 8;
             }
             if (!computer)
@@ -599,6 +604,9 @@ namespace HideoutInteriors
             Part("BACK10", false, null, plays);
             Part("ON10", false, null, plays);
             Part("MUTE", s.Tag.Muted, s.Tag.Muted ? "MUTED" : "MUTE", true);
+            float bright = s.Tag.Brightness > 0 ? s.Tag.Brightness : 1;
+            Part("DIMMER", false, null, bright > MinBrightness + .001f);
+            Part("BRIGHTER", false, $"BRIGHTER {bright * 100:0}%", bright < MaxBrightness - .001f);
             bool saved = IsSaved(SourceOf(s));
             Part("SAVE", saved, saved ? "SAVED" : "SAVE", true);
             Part("LIBRARY", libraryRect != null, null, true);

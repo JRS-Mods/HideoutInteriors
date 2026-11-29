@@ -211,6 +211,8 @@ namespace HideoutBrowser
         private bool byPreview, previewBusy, loaded;
         private int blackFrames;
         private long lastFrame;
+        // Closed: what was still on its way (the page starting, a capture) comes to nothing.
+        private bool disposed;
         public bool Active = true;
 
         private static unsafe IntPtr Acquire(MemoryMappedViewAccessor access)
@@ -242,6 +244,7 @@ namespace HideoutBrowser
             try
             {
                 await view.EnsureCoreWebView2Async(Program.Environment);
+                if (disposed) return;
                 core = view.CoreWebView2;
                 core.Settings.AreDefaultContextMenusEnabled = false;
                 core.Settings.IsStatusBarEnabled = false;
@@ -264,7 +267,7 @@ namespace HideoutBrowser
                 };
                 if (pending != null) Navigate(pending);
             }
-            catch (Exception e) { Program.Send("error", Program.B64("A page couldn't start: " + e.Message)); }
+            catch (Exception e) { if (!disposed) Program.Send("error", Program.B64("A page couldn't start: " + e.Message)); }
         }
 
         // A web address, a search, or a live stream (.m3u8, played by hls.js).
@@ -475,6 +478,8 @@ namespace HideoutBrowser
                 using (var stream = new MemoryStream())
                 {
                     await core.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Jpeg, stream);
+                    // Closed meanwhile: its shared memory's gone.
+                    if (disposed) return;
                     stream.Position = 0;
                     using (var image = Image.FromStream(stream))
                     using (Graphics g = Graphics.FromImage(bitmap))
@@ -516,6 +521,8 @@ namespace HideoutBrowser
 
         public void Dispose()
         {
+            if (disposed) return;
+            disposed = true;
             try { view.Dispose(); } catch (Exception) { }
             try { window.Close(); window.Dispose(); } catch (Exception) { }
             try { access.SafeMemoryMappedViewHandle.ReleasePointer(); access.Dispose(); map.Dispose(); } catch (Exception) { }

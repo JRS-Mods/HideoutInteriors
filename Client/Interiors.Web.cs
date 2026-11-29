@@ -135,7 +135,8 @@ namespace HideoutInteriors
         private static void OpenPage(MediaState s, string url, bool video)
         {
             ClosePage(s);
-            if (!StartBrowser()) return;
+            // A raid's copy of the hideout never shows a page's frames (WebTick doesn't run there): no browser for it.
+            if (raidCopy || !StartBrowser()) return;
             Vector2 face = FaceSize(s);
             float aspect = s.Tag.Height > 0 ? face.x / face.y : 16f / 9;
             int w = 1280, h = Mathf.Clamp(Mathf.RoundToInt(w / aspect), 240, 1600);
@@ -223,7 +224,8 @@ namespace HideoutInteriors
                     uploads++;
                 }
                 if (!often) continue;
-                bool active = audible && s.Thing.gameObject.activeInHierarchy;
+                // A page nobody can see isn't captured by the browser either (a frame each 30 ms, for nothing).
+                bool active = audible && s.Thing.gameObject.activeInHierarchy && (seen || s == usingMedia);
                 if (active != page.Active) { page.Active = active; BrowserSend("active", page.Id, active ? 1 : 0); }
                 bool muted = s.Tag.Muted || !audible;
                 if (muted != page.Muted) { page.Muted = muted; BrowserSend("mute", page.Id, muted ? 1 : 0); }

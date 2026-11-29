@@ -29,6 +29,7 @@ namespace HideoutInteriors
         // One for each axis, and one for the size handles' middle block (all of it).
         private const int AllAxes = 3;
         private static readonly Material[] axisMats = new Material[4];
+        private static readonly List<Mesh> gizmoMeshes = new List<Mesh>();
         private static readonly Vector3[] AxisWays = { Vector3.right, Vector3.up, Vector3.forward };
         // Each ring lies across the other two axes: about X it spans Y and Z, and so on.
         private static readonly Vector3[] RingUp = { Vector3.forward, Vector3.right, Vector3.up };
@@ -70,6 +71,11 @@ namespace HideoutInteriors
             if (gizmo != null) return;
             Shader shader = Shader.Find("Hidden/Internal-Colored");
             if (shader == null) { Plugin.Log.LogWarning("Decor: no shader for the gizmo."); return; }
+            // The last one's materials and meshes (it went with a new thickness, or with the hideout's scene): those
+            // aren't destroyed with it, and each slider step of the thickness setting made another twenty or so.
+            foreach (Material old in axisMats) if (old != null) UnityEngine.Object.Destroy(old);
+            foreach (Mesh old in gizmoMeshes) if (old != null) UnityEngine.Object.Destroy(old);
+            gizmoMeshes.Clear();
             float thick = GizmoThickness.Value;
             gizmo = new GameObject("Hideout extensions gizmo");
             if (style != null) UnityEngine.SceneManagement.SceneManager.MoveGameObjectToScene(gizmo, style.scene);
@@ -109,7 +115,9 @@ namespace HideoutInteriors
                 // A quarter ring in its plane (local x and y), turned and mirrored each frame to face the camera.
                 var ring = new GameObject("Turn " + AxisNames[i], typeof(MeshFilter), typeof(MeshRenderer)).transform;
                 ring.SetParent(turnSet, false);
-                ring.GetComponent<MeshFilter>().sharedMesh = QuarterRing(RingOuter - RingBand * thick, RingOuter, 28);
+                Mesh band = QuarterRing(RingOuter - RingBand * thick, RingOuter, 28);
+                gizmoMeshes.Add(band);
+                ring.GetComponent<MeshFilter>().sharedMesh = band;
                 var r = ring.GetComponent<MeshRenderer>();
                 r.sharedMaterial = mat;
                 r.shadowCastingMode = ShadowCastingMode.Off; r.receiveShadows = false;
@@ -147,6 +155,7 @@ namespace HideoutInteriors
             go.transform.localPosition = at; go.transform.localScale = size;
             // The shader multiplies by the mesh's colours, which the built-in shapes don't have.
             Mesh mesh = go.GetComponent<MeshFilter>().mesh;
+            gizmoMeshes.Add(mesh);
             var white = new Color[mesh.vertexCount];
             for (int i = 0; i < white.Length; i++) white[i] = Color.white;
             mesh.colors = white;
@@ -350,13 +359,7 @@ namespace HideoutInteriors
 
         private static void AxisDrag(bool fine)
         {
-            if (Input.GetMouseButtonDown(1))
-            {
-                foreach (var (thing, from, turn) in axisStart) if (thing != null) thing.SetPositionAndRotation(from, turn);
-                foreach (SizeStart start in sizeStart) SizeBack(start);
-                EndAxisDrag(false);
-                return;
-            }
+            if (Input.GetMouseButtonDown(1)) { CancelAxisDrag(); return; }
             if (gizmoKind == GizmoKind.Size)
             {
                 float by = axisMoved;
@@ -399,6 +402,14 @@ namespace HideoutInteriors
             if (CullingManager.Instance != null)
                 foreach (CullingObject culled in carryCulled) if (culled != null) try { CullingManager.Instance.UpdateSphere(culled); } catch (Exception) { }
             if (Input.GetMouseButtonUp(0)) EndAxisDrag(true);
+        }
+
+        // Back where (and as big as) it all was when the arrow, ring or handle was taken.
+        private static void CancelAxisDrag()
+        {
+            foreach (var (thing, from, turn) in axisStart) if (thing != null) thing.SetPositionAndRotation(from, turn);
+            foreach (SizeStart start in sizeStart) SizeBack(start);
+            EndAxisDrag(false);
         }
 
         private static void EndAxisDrag(bool keep)

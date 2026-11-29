@@ -8,9 +8,21 @@ Requires SPT 4.1.x. Client-side only. Install over 1.0.0: everything you've move
 
 - **Other mods' areas.** A mod can make something it builds in the hideout an area of decor mode's (`HideoutInteriorsApi.AddArea`). K9 Companion does this for each dog's kennel: its bed, bowls and furniture can be moved, turned, resized and hidden like the hideout's own things. They stay with their area: where you put them is saved against it, so they go wherever that mod moves it. They can't be copied or given to another area, and the status line says whose they are ("Rex's kennel").
 
+### Changed
+
+- **TV screens and computers are less bright, and each one's brightness can be set.** At full strength the hideout's camera blew them out. A new setting, *Decorating > Screen brightness* (0.55 to start with), sets how bright they all are, and each screen's bar has **DIMMER** and **BRIGHTER** (or **[** and **]** while you watch it) to make that one dimmer or brighter, from 20% to 200%. Each screen keeps its own.
+
 ### Fixed
 
-- **The game's display slots are left alone.** The gear rack's mannequins and the gear on them, the Hall of Fame's dogtags, the weapon racks' guns and the customization's posters and statuettes can no longer be picked, hidden or moved (hidden or moved, a mannequin was gone and couldn't be clicked any more). Any of them moved or hidden in an older version goes back where the game has it.
+- **Stutters in the main menu before you'd been into the hideout.** Until the hideout had been on screen once, decor mode searched every object the game had loaded for the hideout's screen once a second. The game now hands the screen over when it shows the hideout, so nothing is searched.
+- **Things moved with the arrows, rings or size handles jumped back next visit** if decor mode closed (Escape, a menu) while you were still holding the handle. The move is kept and can be undone.
+- **A layout file that couldn't be read was saved over** with the next change. It's kept as `.unreadable` beside it first.
+- **Hovering over the cat or a mannequin leaked memory each time**, and a few things could shut decor mode just by being hovered. Decor mode's outline no longer keeps costing frame time in raids after you've left the hideout.
+- **A video list stopped for good on a video that wouldn't play**; it moves on now. Videos pause behind the menus instead of playing to nobody.
+- **Pictures take half the memory** (they're kept on the graphics card only), and computers' pages are only drawn while you can see them, not every 30 ms.
+- Closing a computer's page quickly no longer warns that "a page couldn't start".
+- Memory that leaked on each hideout visit (the decor panel's pictures, the move and turn handles) is freed.
+- - **The game's display slots are left alone.** The gear rack's mannequins and the gear on them, the Hall of Fame's dogtags, the weapon racks' guns and the customization's posters and statuettes can no longer be picked, hidden or moved (hidden or moved, a mannequin was gone and couldn't be clicked any more). Any of them moved or hidden in an older version goes back where the game has it.
 
 ## 1.0.0
 

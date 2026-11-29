@@ -72,7 +72,11 @@ namespace HideoutInteriors
                         itemLayout[entry.Key] = p;
                     }
             }
-            catch (Exception e) { Plugin.Log.LogWarning($"Couldn't read {itemsFile}, so the areas' things stand where the game has them: {e.Message}"); }
+            catch (Exception e)
+            {
+                Plugin.Log.LogWarning($"Couldn't read {itemsFile}, so the areas' things stand where the game has them: {e.Message}");
+                KeepUnreadable(itemsFile);
+            }
             LoadDecor(id);
         }
 
@@ -87,7 +91,7 @@ namespace HideoutInteriors
         // A new hideout visit: nothing found yet.
         private static void ForgetItems()
         {
-            originals.Clear(); itemSizes.Clear(); resolved.Clear(); keyOf.Clear(); hiddenParts.Clear(); pickable.Clear(); renderersOf.Clear(); sceneRoots.Clear();
+            originals.Clear(); itemSizes.Clear(); resolved.Clear(); keyOf.Clear(); hiddenParts.Clear(); pickable.Clear(); renderersOf.Clear(); sceneRoots.Clear(); areaKeys.Clear();
             thingList.Clear(); thingListAt = -100;
             ForgetHistory();
             ForgetMotion();

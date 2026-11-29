@@ -24,6 +24,8 @@ namespace HideoutInteriors
         private void Awake()
         {
             Log = Logger;
+            // OnGUI draws with GUI only (no GUILayout): its layout pass, run every frame everywhere, isn't needed.
+            useGUILayout = false;
             Folder = System.IO.Path.GetDirectoryName(Info.Location);
             Interiors.Bind(Config);
             harmony = new Harmony(Id);

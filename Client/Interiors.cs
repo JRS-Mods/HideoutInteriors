@@ -25,10 +25,12 @@ namespace HideoutInteriors
         private static float nextStyleLook, settleUntil;
         private static string profileId;
         private static List<HideoutArea> areaList;
+        // The hideout's player owner and screen, handed over by the game when it shows the hideout (ScreenShown). Searching
+        // every loaded object for them each second, until you first went into the hideout, was a stutter in the main menu.
         private static HideoutPlayerOwner owner;
-        private static float nextOwner;
         private static HideoutScreenRear rear;
-        private static float nextRear;
+        private static bool screenHooked;
+        private static float nextOwner;
         private static bool visited;
         // The hideout here is another mod's raid map, set up once from a snapshot: its areas never get
         // their data, and nothing of it is kept.
@@ -44,13 +46,33 @@ namespace HideoutInteriors
                 "Areas (by type, comma-separated) that what you put down never joins on its own. The emergency wall's zone holds a whole room.");
         }
 
-        internal static void Patch(Harmony harmony) => PatchDecor(harmony);
+        internal static void Patch(Harmony harmony)
+        {
+            try
+            {
+                var show = AccessTools.GetDeclaredMethods(typeof(HideoutScreenRear))
+                    .FirstOrDefault(m => m.Name == "Show" && m.GetParameters().Length >= 2 && m.GetParameters()[1].ParameterType == typeof(HideoutPlayerOwner));
+                if (show == null) throw new MissingMethodException(nameof(HideoutScreenRear), "Show(AreaData[], HideoutPlayerOwner, ...)");
+                harmony.Patch(show, prefix: new HarmonyMethod(typeof(Interiors), nameof(ScreenShown)));
+                screenHooked = true;
+            }
+            catch (Exception e) { Plugin.Log.LogWarning("The hideout's screen can't be hooked, so it's looked for every couple of seconds instead: " + e.Message); }
+            PatchDecor(harmony);
+        }
+
+        private static void ScreenShown(HideoutScreenRear __instance, HideoutPlayerOwner playerOwner)
+        {
+            rear = __instance;
+            if (playerOwner != null) owner = playerOwner;
+        }
 
         internal static void Tick()
         {
             if (style == null)
             {
-                if (visited) { visited = false; raidCopy = false; HideTip(); ForgetItems(); areaList = null; owner = null; rear = null; profileId = null; quickHover = null; }
+                // The game's outline is the camera's, which outlives the hideout: ours is let go of, or it went on
+                // drawing (nothing, over the whole screen) in the raid.
+                if (visited) { visited = false; raidCopy = false; HideTip(); ForgetItems(); areaList = null; profileId = null; quickHover = null; ItemOutline.Clear(); }
                 if (!Decorating.Value || (style = FindStyle()) == null) { RaidLook(); return; }
                 if (!LoadProfile()) { style = null; return; }   // no profile yet: next time
                 visited = true;
@@ -119,6 +141,19 @@ namespace HideoutInteriors
             return path;
         }
 
+        // A kept file that couldn't be read is copied aside first: the next change saved over it, and what was in it
+        // was gone for good.
+        private static void KeepUnreadable(string path)
+        {
+            try
+            {
+                if (!File.Exists(path)) return;
+                File.Copy(path, path + ".unreadable", true);
+                Plugin.Log.LogWarning($"It's kept as {Path.GetFileName(path)}.unreadable.");
+            }
+            catch (Exception e) { Plugin.Log.LogWarning($"Couldn't keep a copy of {path}: {e.Message}"); }
+        }
+
         private static void PlaceAll()
         {
             foreach (HideoutArea area in Areas()) PlaceItems(area);
@@ -131,15 +166,26 @@ namespace HideoutInteriors
         private static List<HideoutArea> Areas()
         {
             if (style == null) return new List<HideoutArea>();
-            if (areaList == null || areaList.Any(a => a == null))
-                areaList = style.scene.GetRootGameObjects().SelectMany(r => r.GetComponentsInChildren<HideoutArea>(true)).ToList();
+            bool gone = areaList == null;
+            for (int i = 0; !gone && i < areaList.Count; i++) gone = areaList[i] == null;
+            if (gone) areaList = style.scene.GetRootGameObjects().SelectMany(r => r.GetComponentsInChildren<HideoutArea>(true)).ToList();
             return areaList;
         }
 
+        // An area's type as text, once it's known: it's asked for of every area for each thing placed, and the enum's
+        // name was worked out (and a new string made) every time.
+        private static readonly Dictionary<int, string> areaKeys = new Dictionary<int, string>();
+
         private static string Key(HideoutArea area)
         {
-            try { return area.Data?.Template?.Type.ToString() ?? (raidCopy ? area.AreaTemplate?.Type.ToString() : null); }
+            if (ReferenceEquals(area, null)) return null;
+            int id = area.GetInstanceID();
+            if (areaKeys.TryGetValue(id, out string known)) return known;
+            string key;
+            try { key = area.Data?.Template?.Type.ToString() ?? (raidCopy ? area.AreaTemplate?.Type.ToString() : null); }
             catch (Exception) { return null; }
+            if (key != null) areaKeys[id] = key;
+            return key;
         }
 
         // ---- the hideout as another mod's raid map -----------------------------------------------------------
@@ -198,7 +244,7 @@ namespace HideoutInteriors
                 style = found;
                 raidCopy = true;
                 visited = true;
-                areaList = null; owner = null; rear = null;
+                areaList = null;
                 // So the hideout's own files are read again when it's back.
                 profileId = null;
                 settleUntil = 0;
@@ -225,9 +271,14 @@ namespace HideoutInteriors
         // every menu, its player in overview mode).
         private static bool Overview()
         {
-            if (owner == null && Time.unscaledTime >= nextOwner) { nextOwner = Time.unscaledTime + 1; owner = UnityEngine.Object.FindObjectOfType<HideoutPlayerOwner>(); }
+            // Without the hook (the game changed): the old slow look.
+            if (!screenHooked && (owner == null || rear == null) && Time.unscaledTime >= nextOwner)
+            {
+                nextOwner = Time.unscaledTime + 2;
+                if (owner == null) owner = UnityEngine.Object.FindObjectOfType<HideoutPlayerOwner>();
+                if (rear == null) rear = UnityEngine.Object.FindObjectOfType<HideoutScreenRear>(true);
+            }
             if (owner == null || owner.FirstPersonMode) return false;
-            if (rear == null && Time.unscaledTime >= nextRear) { nextRear = Time.unscaledTime + 1; rear = UnityEngine.Object.FindObjectOfType<HideoutScreenRear>(true); }
             return rear != null && rear.isActiveAndEnabled;
         }
 

@@ -985,6 +985,10 @@ namespace HideoutInteriors
             if (source == null) return null;
             if (studio == null)
             {
+                // A new visit (the last studio went with its scene): the last visit's stand-in materials are let go,
+                // not kept (with the old scene's textures they hold) for good.
+                foreach (Material m in pictureMaterials.Values) if (m != null) UnityEngine.Object.Destroy(m);
+                pictureMaterials.Clear();
                 var go = new GameObject("Hideout extensions picture studio");
                 if (style != null) UnityEngine.SceneManagement.SceneManager.MoveGameObjectToScene(go, style.scene);
                 studio = go.AddComponent<Camera>();
@@ -1004,7 +1008,8 @@ namespace HideoutInteriors
                 studioLight.intensity = 1.3f;
                 studioLight.color = new Color(1f, .95f, .88f);
                 studioLight.shadows = LightShadows.None;
-                studioTarget = new RenderTexture(128, 128, 16, RenderTextureFormat.ARGB32) { name = "Hideout extensions picture" };
+                // Not the scene's, so it outlives the studio: made once.
+                if (studioTarget == null) studioTarget = new RenderTexture(128, 128, 16, RenderTextureFormat.ARGB32) { name = "Hideout extensions picture" };
             }
             Transform copy = MakeCopy(source, null, true);
             if (copy == null) return null;

@@ -46,7 +46,13 @@ namespace HideoutInteriors
             if (mediaStates.Count > 0)
             {
                 if (fp) t = LookedAtMedia();
-                else if (Overview() && !AreaOpen() && !OverGameUi()) t = MediaUnderMouse();
+                // The game's buttons under the mouse only matter over a screen: looking for them (every piece of UI under
+                // the mouse) was done every frame on the overview.
+                else if (Overview() && !AreaOpen())
+                {
+                    t = MediaUnderMouse();
+                    if (t != null && OverGameUi()) t = null;
+                }
             }
             SetQuickHover(t, fp);
             if (t != null && (fp ? Input.GetKeyDown(UseKey.Value) : Input.GetMouseButtonDown(0))) QuickOpen(t, fp);

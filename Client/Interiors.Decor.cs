@@ -48,6 +48,9 @@ namespace HideoutInteriors
             public bool Muted;
             [JsonProperty(DefaultValueHandling = DefaultValueHandling.Ignore), System.ComponentModel.DefaultValue(1f)]
             public float Volume = 1;
+            // How bright a screen is (of the settings' screen brightness).
+            [JsonProperty(DefaultValueHandling = DefaultValueHandling.Ignore), System.ComponentModel.DefaultValue(1f)]
+            public float Brightness = 1;
             // A list it goes through in order, how long each picture stays, and its frame's style.
             [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
             public string[] Playlist;
@@ -65,7 +68,7 @@ namespace HideoutInteriors
                 Scale = tag.Scale;
                 Stretch = tag.Stretch == Vector3.one ? null : new[] { tag.Stretch.x, tag.Stretch.y, tag.Stretch.z };
                 Media = IsMediaKey(tag.Source) ? tag.Media : null;
-                Width = tag.Width; Height = tag.Height; Muted = tag.Muted; Volume = tag.Volume;
+                Width = tag.Width; Height = tag.Height; Muted = tag.Muted; Volume = tag.Volume; Brightness = tag.Brightness;
                 bool media = IsMediaKey(tag.Source);
                 Playlist = media && tag.Playlist != null && tag.Playlist.Length > 0 ? tag.Playlist : null;
                 Interval = media ? tag.Interval : 0; Frame = media ? tag.Frame : 0;
@@ -79,6 +82,7 @@ namespace HideoutInteriors
                 tag.Stretch = Stretch?.Length == 3 && Stretch.All(f => f != 0) ? new Vector3(Stretch[0], Stretch[1], Stretch[2]) : Vector3.one;
                 tag.Media = Media; tag.Width = Width; tag.Height = Height; tag.Muted = Muted;
                 tag.Volume = Mathf.Clamp01(Volume);
+                tag.Brightness = Brightness > 0 ? Mathf.Clamp(Brightness, MinBrightness, MaxBrightness) : 1;
                 tag.Playlist = Playlist; tag.Interval = Interval; tag.Frame = Frame;
                 tag.Meta = Meta != null ? Meta.Clone() : new ThingMeta();
             }
@@ -148,7 +152,11 @@ namespace HideoutInteriors
                     foreach (var entry in JsonConvert.DeserializeObject<Dictionary<string, DecorRecord>>(File.ReadAllText(decorFile)) ?? new Dictionary<string, DecorRecord>())
                         if (entry.Value?.Source != null && entry.Value.Position?.Length == 3 && entry.Value.Rotation?.Length == 4) decorLayout[entry.Key] = entry.Value;
             }
-            catch (Exception e) { Plugin.Log.LogWarning($"Couldn't read {decorFile}, so there are no decorations: {e.Message}"); }
+            catch (Exception e)
+            {
+                Plugin.Log.LogWarning($"Couldn't read {decorFile}, so there are no decorations: {e.Message}");
+                KeepUnreadable(decorFile);
+            }
         }
 
         private static void SaveDecor()
@@ -297,6 +305,9 @@ namespace HideoutInteriors
         {
             if (!decorOn) return;
             if (dragging) CancelDrag();
+            // Closed (Escape, a menu) while an arrow, ring or handle was held: what it moved wasn't kept, so it went
+            // back where it was on the next visit, and undo didn't know of it. It goes back now, as a carry does.
+            if (axisDrag >= 0) CancelAxisDrag();
             StopUsing();
             ExitPhoto();
             ExitView();
@@ -308,7 +319,9 @@ namespace HideoutInteriors
             selection.Clear(); selectionKeys.Clear(); hovered = null;
             ItemOutline.Clear();
             if (ui != null) UnityEngine.Object.Destroy(ui);
-            ui = null; tipUi = null;
+            // The note by the mouse went with the screen: forgotten too, or it wasn't made again for the same thing
+            // pointed at when decor mode opened next.
+            ui = null; tipUi = null; tipFor = null;
             HideGizmo();
             AreaBar(true);
             if (tipUi != null) tipUi.SetActive(false);
@@ -684,7 +697,7 @@ namespace HideoutInteriors
                 if (tag != null)
                 {
                     copied.Scale = tag.Scale; copied.Stretch = tag.Stretch;
-                    copied.Media = tag.Media; copied.Width = tag.Width; copied.Height = tag.Height; copied.Muted = tag.Muted; copied.Volume = tag.Volume;
+                    copied.Media = tag.Media; copied.Width = tag.Width; copied.Height = tag.Height; copied.Muted = tag.Muted; copied.Volume = tag.Volume; copied.Brightness = tag.Brightness;
                     copied.Playlist = tag.Playlist; copied.Interval = tag.Interval; copied.Frame = tag.Frame;
                     ApplyScale(copy);
                     SetupMedia(copy);
@@ -831,6 +844,19 @@ namespace HideoutInteriors
         private static bool Command(ECommand command, ref InputNode.ETranslateResult __result)
         {
             if (!decorOn) return true;
+            // What this does (closing, putting back) can fail as decor mode's frame can: that's ours, not the game's
+            // input, which it would break. Decor mode shuts, as it does then, and the key is the game's.
+            try { return DecorCommand(command, ref __result); }
+            catch (Exception e)
+            {
+                Plugin.Log.LogError("Decor mode: " + e);
+                try { CloseDecor(); } catch (Exception) { }
+                return true;
+            }
+        }
+
+        private static bool DecorCommand(ECommand command, ref InputNode.ETranslateResult __result)
+        {
             // Photo mode: every key is the camera's (Escape is done).
             if (photoOn)
             {

@@ -177,6 +177,7 @@ namespace HideoutInteriors
                 {
                     Relayout(state);
                     if (state.Audio != null) { state.Audio.volume = Loudness(state); state.Audio.mute = tag.Muted || !audible; }
+                    Glow(state);
                 }
             }
             var position = new Vector3(r.Position[0], r.Position[1], r.Position[2]);
