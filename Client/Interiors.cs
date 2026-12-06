@@ -85,6 +85,8 @@ namespace HideoutInteriors
             {
                 // The areas set themselves up a moment after the hideout loads: things kept go back as they do.
                 if (Time.unscaledTime < settleUntil && Time.frameCount % 30 == 0) PlaceAll();
+                // Someone else's things or decorations, written here by a mod that shares the hideout with them.
+                KeptTick();
                 ItemOutline.Apply();
                 MediaTick();
                 WebTick();

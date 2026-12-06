@@ -85,9 +85,18 @@ namespace HideoutInteriors
             if (dragging) CancelDrag();
             StopUsing();
             ClearSelection(); hovered = null;
-            var items = target.Items ?? new Dictionary<string, ItemPlacement>();
-            var decor = target.Decor ?? new Dictionary<string, DecorRecord>();
+            MatchLayout(target.Items ?? new Dictionary<string, ItemPlacement>(), target.Decor ?? new Dictionary<string, DecorRecord>());
+            SaveItems(); SaveDecor();
+            Outlines(); Status(); RefreshHiddenTab(); RefreshRows();
+            return true;
+        }
 
+        /// <summary>
+        /// The hideout's things and decorations made to match a layout (only what differs is touched): an undo step, a saved
+        /// layout, or the kept files as someone else left them. Nothing's saved here.
+        /// </summary>
+        private static void MatchLayout(Dictionary<string, ItemPlacement> items, Dictionary<string, DecorRecord> decor)
+        {
             // The hideout's own things: the ones not in it go back as the game has them, the rest where it says.
             foreach (string key in itemLayout.Keys.ToList())
             {
@@ -134,9 +143,6 @@ namespace HideoutInteriors
             }
             SpawnDecor();
             ThingsChanged();
-            SaveItems(); SaveDecor();
-            Outlines(); Status(); RefreshHiddenTab(); RefreshRows();
-            return true;
         }
 
         // A decoration gone from the hideout and from what's kept.

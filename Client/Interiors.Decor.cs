@@ -165,6 +165,7 @@ namespace HideoutInteriors
             if (decorFile == null) return;
             try { File.WriteAllText(decorFile, JsonConvert.SerializeObject(decorLayout, Formatting.Indented)); }
             catch (Exception e) { Plugin.Log.LogWarning($"Couldn't save {decorFile}: {e.Message}"); }
+            decorStamp = WrittenAt(decorFile);
         }
 
         private static void ForgetDecor()
@@ -291,6 +292,8 @@ namespace HideoutInteriors
         private static void OpenDecor()
         {
             if (decorOn || style == null) return;
+            // Changed by someone else a moment ago (a shared hideout): shown before it's edited.
+            KeptTick(true);
             decorOn = true;
             belong = Belong.AreaPutIn;
             // Things given to areas whose level changed since come back to them.

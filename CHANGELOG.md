@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.2.0
+
+Requires SPT 4.1.x. Client-side only. Install over 1.1.0: everything you've moved, hidden or placed is kept.
+
+### Added
+
+- **For a hideout shared between players** (Tushonka: Hideout Last Stand 1.0.1's Shared Hideout uses it): when the kept files (your moved and hidden things, and your decorations) are written by something else while the hideout's up, the hideout is made to match them within a second: only what differs is touched, and nothing's saved back. Never while you're in decor mode, where your own changes are being made; a change made just before you open decor mode is shown first.
+- **New for other mods** in `HideoutInteriorsApi`: `Carried` (what's being carried in decor mode right now, and where), `PoseOf`, `ShowCarried` (show another player's carried thing as it moves) and `KeptWritten` (look at the kept files on the next frame).
+
 ## 1.1.0
 
 Requires SPT 4.1.x. Client-side only. Install over 1.0.0: everything you've moved, hidden or placed is kept.

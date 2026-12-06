@@ -49,5 +49,25 @@ namespace HideoutInteriors
 
         /// <summary>The area added with <paramref name="key"/> is gone (what was kept for it is kept for next time).</summary>
         public static void RemoveArea(string key) => Interiors.RemoveModArea(key);
+
+        // ---- a hideout shared between players: what one carries, shown to the others as it moves ----
+
+        /// <summary>
+        /// What's being carried (or turned with the handles) in decor mode just now: each thing by a key both players' games
+        /// know it by, with where it is. Empty when nothing is. A copy just made isn't in it until it's put down.
+        /// </summary>
+        public static System.Collections.Generic.List<System.Collections.Generic.KeyValuePair<string, UnityEngine.Pose>> Carried() => Interiors.CarriedNow();
+
+        /// <summary>Where a thing (by its key from <see cref="Carried"/>) is just now. False if it isn't in the hideout.</summary>
+        public static bool PoseOf(string key, out UnityEngine.Pose pose) => Interiors.PoseOf(key, out pose);
+
+        /// <summary>
+        /// Another player's carried thing (by its key from their <see cref="Carried"/>), shown here where they have it. Nothing's
+        /// saved: where they put it down comes in the kept files. False if it isn't here, or this player is decorating.
+        /// </summary>
+        public static bool ShowCarried(string key, UnityEngine.Pose pose) => Interiors.ShowCarried(key, pose);
+
+        /// <summary>The kept files have just been written by something else: looked at on the next frame, not in a fifth of a second.</summary>
+        public static void KeptWritten() => Interiors.KeptWritten();
     }
 }

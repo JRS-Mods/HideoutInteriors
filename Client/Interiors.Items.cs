@@ -78,6 +78,7 @@ namespace HideoutInteriors
                 KeepUnreadable(itemsFile);
             }
             LoadDecor(id);
+            Stamped();
         }
 
         private static void SaveItems()
@@ -86,6 +87,7 @@ namespace HideoutInteriors
             TidyMeta();
             try { File.WriteAllText(itemsFile, JsonConvert.SerializeObject(itemLayout, Formatting.Indented)); }
             catch (Exception e) { Plugin.Log.LogWarning($"Couldn't save {itemsFile}: {e.Message}"); }
+            itemsStamp = WrittenAt(itemsFile);
         }
 
         // A new hideout visit: nothing found yet.
