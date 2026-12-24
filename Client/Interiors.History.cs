@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using Newtonsoft.Json;
 using UnityEngine;
 
 namespace HideoutInteriors
@@ -20,7 +19,7 @@ namespace HideoutInteriors
         private static string StateNow()
         {
             TidyMeta();
-            return JsonConvert.SerializeObject(new Snapshot { Items = itemLayout, Decor = decorLayout });
+            return Json.Write(new Snapshot { Items = itemLayout, Decor = decorLayout });
         }
 
         // Nothing set on a thing any more: nothing kept for it.
@@ -69,13 +68,13 @@ namespace HideoutInteriors
 
         private static bool ValidItem(ItemPlacement p) => p?.Position?.Length == 3 && p.Rotation?.Length == 4;
         private static bool ValidDecor(DecorRecord r) => r?.Source != null && r.Position?.Length == 3 && r.Rotation?.Length == 4;
-        private static bool SameJson(object a, object b) => JsonConvert.SerializeObject(a) == JsonConvert.SerializeObject(b);
+        private static bool SameJson(object a, object b) => Json.Write(a) == Json.Write(b);
 
         /// <summary>The hideout made to match a kept state (an undo step, a saved layout): true if it could be read.</summary>
         private static bool ApplyState(string json)
         {
             Snapshot target;
-            try { target = JsonConvert.DeserializeObject<Snapshot>(json) ?? new Snapshot(); }
+            try { target = Json.Read<Snapshot>(json) ?? new Snapshot(); }
             catch (Exception e)
             {
                 Plugin.Log.LogWarning("Decor: that layout couldn't be read: " + e.Message);

@@ -2,8 +2,8 @@ using System;
 using System.IO;
 using System.Linq;
 using System.Reflection;
-using BepInEx.Bootstrap;
 using BepInEx.Configuration;
+using BepInEx.Unity.IL2CPP;
 using Comfort.Common;
 using EFT;
 using EFT.Hideout;
@@ -52,7 +52,7 @@ namespace HideoutInteriors
 
         internal static void LoadLink()
         {
-            if (!Chainloader.PluginInfos.ContainsKey(FikaId)) return;
+            if (!IL2CPPChainloader.Instance.Plugins.ContainsKey(FikaId)) return;
             try
             {
                 string path = Path.Combine(Plugin.Folder, LinkFile);
@@ -107,7 +107,7 @@ namespace HideoutInteriors
             if (!keep || !ShareLayouts.Value || !LooksLikeLayout(json)) return;
             try
             {
-                Snapshot layout = Newtonsoft.Json.JsonConvert.DeserializeObject<Snapshot>(json);
+                Snapshot layout = Json.Read<Snapshot>(json);
                 if (layout == null || ((layout.Items?.Count ?? 0) == 0 && (layout.Decor?.Count ?? 0) == 0)) return;
                 string name = "From " + SafeName(string.IsNullOrWhiteSpace(from) ? "a teammate" : from);
                 File.WriteAllText(Path.Combine(KeptFolder("layouts"), name + ".json"), json);

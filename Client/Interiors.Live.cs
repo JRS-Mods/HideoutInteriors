@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
-using Newtonsoft.Json;
 using UnityEngine;
 
 namespace HideoutInteriors
@@ -75,15 +74,12 @@ namespace HideoutInteriors
             Transform t = ByLiveKey(key);
             if (t == null) return false;
             t.SetPositionAndRotation(pose.position, pose.rotation);
-            if (CullingManager.Instance != null)
+            if (!liveCulled.TryGetValue(t, out CullingObject[] culled))
             {
-                if (!liveCulled.TryGetValue(t, out CullingObject[] culled))
-                {
-                    if (liveCulled.Count > 64) liveCulled.Clear();
-                    liveCulled[t] = culled = t.GetComponentsInChildren<CullingObject>(true);
-                }
-                foreach (CullingObject c in culled) if (c != null) try { CullingManager.Instance.UpdateSphere(c); } catch (Exception) { }
+                if (liveCulled.Count > 64) liveCulled.Clear();
+                liveCulled[t] = culled = t.GetComponentsInChildren<CullingObject>(true);
             }
+            foreach (CullingObject c in culled) Culled(c);
             return true;
         }
 
@@ -106,7 +102,7 @@ namespace HideoutInteriors
         private static Dictionary<string, T> ReadKept<T>(string path)
         {
             if (path == null || !File.Exists(path)) return new Dictionary<string, T>();
-            return JsonConvert.DeserializeObject<Dictionary<string, T>>(File.ReadAllText(path)) ?? new Dictionary<string, T>();
+            return Json.Read<Dictionary<string, T>>(File.ReadAllText(path)) ?? new Dictionary<string, T>();
         }
 
         // Now: as decor mode opens, so what's edited is what's there (five times a second otherwise, so someone else's change shows

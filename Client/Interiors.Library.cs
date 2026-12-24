@@ -2,8 +2,8 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
-using Newtonsoft.Json;
-using Newtonsoft.Json.Linq;
+using System.Text.Json.Nodes;
+using System.Text.Json.Serialization;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
@@ -47,7 +47,7 @@ namespace HideoutInteriors
 
         private static void OpenFolder(string path)
         {
-            try { System.Diagnostics.Process.Start(path); }
+            try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(path) { UseShellExecute = true }); }
             catch (Exception e) { Plugin.Log.LogWarning($"Couldn't open {path}: {e.Message}"); }
         }
 
@@ -68,7 +68,7 @@ namespace HideoutInteriors
             prefs = new PanelPrefs();
             try
             {
-                if (File.Exists(PrefsFile)) prefs = JsonConvert.DeserializeObject<PanelPrefs>(File.ReadAllText(PrefsFile)) ?? prefs;
+                if (File.Exists(PrefsFile)) prefs = Json.Read<PanelPrefs>(File.ReadAllText(PrefsFile)) ?? prefs;
             }
             catch (Exception e) { Plugin.Log.LogWarning($"Couldn't read {PrefsFile}: {e.Message}"); }
             if (prefs.Favourites == null) prefs.Favourites = new List<string>();
@@ -78,7 +78,7 @@ namespace HideoutInteriors
 
         private static void SavePrefs()
         {
-            try { File.WriteAllText(PrefsFile, JsonConvert.SerializeObject(Prefs(), Formatting.Indented)); }
+            try { File.WriteAllText(PrefsFile, Json.Write(Prefs(), true)); }
             catch (Exception e) { Plugin.Log.LogWarning($"Couldn't save {PrefsFile}: {e.Message}"); }
         }
 
@@ -471,7 +471,7 @@ namespace HideoutInteriors
             TidyMeta();
             try
             {
-                File.WriteAllText(path, JsonConvert.SerializeObject(new Snapshot { Items = itemLayout, Decor = decorLayout }, Formatting.Indented));
+                File.WriteAllText(path, Json.Write(new Snapshot { Items = itemLayout, Decor = decorLayout }, true));
                 EFT.Communications.NotificationManager.DisplayMessageNotification($"Layout \"{SafeName(name)}\" saved: {itemLayout.Count} thing(s) moved or hidden, {decorLayout.Count} decoration(s). It's in the Layouts tab.");
             }
             catch (Exception e)
@@ -505,7 +505,7 @@ namespace HideoutInteriors
         private static void CopyLayout()
         {
             TidyMeta();
-            GUIUtility.systemCopyBuffer = JsonConvert.SerializeObject(new Snapshot { Items = itemLayout, Decor = decorLayout });
+            GUIUtility.systemCopyBuffer = Json.Write(new Snapshot { Items = itemLayout, Decor = decorLayout });
             EFT.Communications.NotificationManager.DisplayMessageNotification("The layout is copied as text: paste it to someone, and they PASTE it in their Layouts tab.");
         }
 
@@ -521,8 +521,8 @@ namespace HideoutInteriors
             if (string.IsNullOrEmpty(text) || text[0] != '{') return false;
             try
             {
-                JObject o = JObject.Parse(text);
-                return o["Things"] == null && (o["Items"] is JObject || o["Decor"] is JObject);
+                JsonObject o = JsonNode.Parse(text).AsObject();
+                return o["Things"] == null && (o["Items"] is JsonObject || o["Decor"] is JsonObject);
             }
             catch (Exception) { return false; }
         }
@@ -532,7 +532,7 @@ namespace HideoutInteriors
         private sealed class Prefab
         {
             // Says what the text is, wherever it's pasted.
-            [JsonProperty("HideoutInteriors")]
+            [JsonPropertyName("HideoutInteriors")]
             public string Kind = "prefab";
             public string Name;
             // Each thing against the middle of the selection's underside.
@@ -603,7 +603,7 @@ namespace HideoutInteriors
                 string path = Path.Combine(KeptFolder("prefabs"), SafeName(name) + ".json");
                 try
                 {
-                    File.WriteAllText(path, JsonConvert.SerializeObject(prefab, Formatting.Indented));
+                    File.WriteAllText(path, Json.Write(prefab, true));
                     EFT.Communications.NotificationManager.DisplayMessageNotification($"Prefab \"{prefab.Name}\" saved ({prefab.Things.Count} thing(s)): drag it in from the Prefabs tab.");
                 }
                 catch (Exception e)
@@ -620,7 +620,7 @@ namespace HideoutInteriors
         {
             Prefab prefab = PrefabOf("Copied");
             if (prefab == null) { EFT.Communications.NotificationManager.DisplayMessageNotification("Select things first, then Ctrl+C to copy them."); return; }
-            GUIUtility.systemCopyBuffer = JsonConvert.SerializeObject(prefab);
+            GUIUtility.systemCopyBuffer = Json.Write(prefab);
             EFT.Communications.NotificationManager.DisplayMessageNotification($"{prefab.Things.Count} thing(s) copied: Ctrl+V puts them in (in anyone's hideout: it's text).");
         }
 
@@ -641,7 +641,7 @@ namespace HideoutInteriors
         {
             try
             {
-                Prefab prefab = JsonConvert.DeserializeObject<Prefab>(json);
+                Prefab prefab = Json.Read<Prefab>(json);
                 if (prefab?.Things == null || prefab.Kind != "prefab") return null;
                 prefab.Things.RemoveAll(r => !ValidDecor(r));
                 return prefab.Things.Count > 0 ? prefab : null;

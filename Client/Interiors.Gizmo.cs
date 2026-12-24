@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using BepInEx.Configuration;
+using Il2CppInterop.Runtime;
 using UnityEngine;
 using UnityEngine.Rendering;
 
@@ -113,7 +114,7 @@ namespace HideoutInteriors
                 Part(arrow, PrimitiveType.Cylinder, new Vector3(0, .88f, 0), new Vector3(.085f * thick, .045f, .085f * thick), mat);
                 Part(arrow, PrimitiveType.Cube, new Vector3(0, .97f, 0), new Vector3(.055f * thick, .11f, .055f * thick), mat);
                 // A quarter ring in its plane (local x and y), turned and mirrored each frame to face the camera.
-                var ring = new GameObject("Turn " + AxisNames[i], typeof(MeshFilter), typeof(MeshRenderer)).transform;
+                var ring = new GameObject("Turn " + AxisNames[i], Il2CppType.Of<MeshFilter>(), Il2CppType.Of<MeshRenderer>()).transform;
                 ring.SetParent(turnSet, false);
                 Mesh band = QuarterRing(RingOuter - RingBand * thick, RingOuter, 28);
                 gizmoMeshes.Add(band);
@@ -399,8 +400,7 @@ namespace HideoutInteriors
                 foreach (var (thing, from, was) in axisStart)
                     if (thing != null) thing.SetPositionAndRotation(axisOrigin + turn * (from - axisOrigin), turn * was);
             }
-            if (CullingManager.Instance != null)
-                foreach (CullingObject culled in carryCulled) if (culled != null) try { CullingManager.Instance.UpdateSphere(culled); } catch (Exception) { }
+            foreach (CullingObject culled in carryCulled) Culled(culled);
             if (Input.GetMouseButtonUp(0)) EndAxisDrag(true);
         }
 

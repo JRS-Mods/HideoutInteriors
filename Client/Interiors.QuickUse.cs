@@ -1,8 +1,10 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using BepInEx.Configuration;
 using EFT;
 using EFT.InputSystem;
+using Il2CppInterop.Runtime.InteropTypes.Arrays;
 using UnityEngine;
 
 namespace HideoutInteriors
@@ -74,7 +76,7 @@ namespace HideoutInteriors
             Camera camera = ViewCamera();
             if (camera == null) return null;
             Ray ray = camera.ViewportPointToRay(new Vector3(.5f, .5f, 0));
-            int count = Physics.RaycastNonAlloc(ray, rayHits, ReachInFirstPerson, ~0, QueryTriggerInteraction.Ignore);
+            int count = CastRay(ray, ReachInFirstPerson);
             Array.Sort(rayHits, 0, count, HitDistance.Instance);
             for (int i = 0; i < count; i++)
             {
@@ -97,13 +99,8 @@ namespace HideoutInteriors
         {
             var events = UnityEngine.EventSystems.EventSystem.current;
             if (events == null) return false;
-            uiHits.Clear();
-            if (pointer == null || pointerSystem != events) { pointer = new UnityEngine.EventSystems.PointerEventData(events); pointerSystem = events; }
-            pointer.position = Input.mousePosition;
-            events.RaycastAll(pointer, uiHits);
-            foreach (var hit in uiHits)
-                if (hit.gameObject != null && !Huge(hit.gameObject)) return true;
-            return false;
+            LookAtUi(events);
+            return uiHits.Any(h => !Huge(h));
         }
 
         /// <summary>Decor mode opened just to use one thing: no panel, the thing selected and in use.</summary>
@@ -180,9 +177,9 @@ namespace HideoutInteriors
         }
 
         // The player's input while a thing's used in first person: nothing (no walking, no looking about), the cursor shown.
-        private static bool PlayerInput(InputNode __instance, ref float[] axes, ref ECursorResult shouldLockCursor)
+        private static bool PlayerInput(InputNode node, Il2CppStructArray<float> axes, ref ECursorResult shouldLockCursor)
         {
-            if (!decorOn || !quickFp || !(__instance is HideoutPlayerOwner)) return true;
+            if (!decorOn || !quickFp || !(node is HideoutPlayerOwner)) return true;
             if (axes != null) for (int i = 0; i < axes.Length; i++) axes[i] = 0;
             shouldLockCursor = ECursorResult.ShowCursor;
             return false;
@@ -215,7 +212,12 @@ namespace HideoutInteriors
             fpToRot = Quaternion.LookRotation(-outward, Mathf.Abs(outward.y) > .9f ? s.Thing.up : Vector3.up);
             fpStart = Time.unscaledTime;
             fpFrame = true; fpLeaving = false;
-            if (!fpHooked) { Camera.onPreCull += FpPreCull; Camera.onPostRender += FpPostRender; fpHooked = true; }
+            if (!fpHooked)
+            {
+                Camera.onPreCull += (Camera.CameraCallback)FpPreCull;
+                Camera.onPostRender += (Camera.CameraCallback)FpPostRender;
+                fpHooked = true;
+            }
         }
 
         // Back to the player's eyes, eased.

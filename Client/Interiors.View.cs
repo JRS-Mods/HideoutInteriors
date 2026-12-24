@@ -131,7 +131,7 @@ namespace HideoutInteriors
                 viewRig.SetActive(false);
                 UnityEngine.SceneManagement.SceneManager.MoveGameObjectToScene(viewRig, style.scene);
                 viewCamera = viewRig.AddComponent<CinemachineVirtualCamera>();
-                HideoutCamera theirs = UnityEngine.Object.FindObjectOfType<HideoutCamera>();
+                HideoutCamera theirs = UnityEngine.Object.FindAnyObjectByType<HideoutCamera>();
                 LensSettings lens = theirs != null && theirs._virtualCamera != null ? theirs._virtualCamera.m_Lens : viewCamera.m_Lens;
                 Camera camera = ViewCamera();
                 lens.FieldOfView = Mathf.Clamp(camera != null ? camera.fieldOfView : 50, 40, 60);
@@ -172,7 +172,7 @@ namespace HideoutInteriors
             viewDistance = 6;
             if (camera == null) return;
             Ray ray = camera.ViewportPointToRay(new Vector3(.5f, .5f, 0));
-            int count = Physics.RaycastNonAlloc(ray, rayHits, 300, ~0, QueryTriggerInteraction.Ignore);
+            int count = CastRay(ray, 300);
             Array.Sort(rayHits, 0, count, HitDistance.Instance);
             for (int i = 0; i < count; i++)
             {
@@ -239,7 +239,7 @@ namespace HideoutInteriors
         // How far back the camera can go before a wall (things are looked past, and ceilings from above).
         private static float Clearance(Vector3 from, Vector3 back, float distance)
         {
-            int count = Physics.RaycastNonAlloc(new Ray(from, back), rayHits, distance, ~0, QueryTriggerInteraction.Ignore);
+            int count = CastRay(new Ray(from, back), distance);
             Array.Sort(rayHits, 0, count, HitDistance.Instance);
             for (int i = 0; i < count; i++)
             {

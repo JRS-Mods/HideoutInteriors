@@ -1,5 +1,6 @@
 param(
-    [string] $SPTPath = 'F:\SPT',
+    [Alias('SPTPath')]
+    [string] $TarkovDir = (Join-Path $PSScriptRoot '..\..\..\SPT 5'),
     # The profile to log in as (its id): it should have a built hideout.
     [string] $ProfileId = '6af864d87d91570b6c5dbbdc',
     [int] $Minutes = 9
@@ -8,15 +9,16 @@ param(
 # layout files are backed up first and put back after, the release build is installed again at the end, and the results
 # and pictures are left in dev/selftest-out.
 $ErrorActionPreference = 'Stop'
+$TarkovDir = [IO.Path]::GetFullPath($TarkovDir)
 $root = Split-Path $PSScriptRoot
 $out = Join-Path $PSScriptRoot 'selftest-out'
-$config = Join-Path $SPTPath 'BepInEx\config'
-$plugin = Join-Path $SPTPath 'BepInEx\plugins\HideoutInteriors'
+$config = Join-Path $TarkovDir 'BepInEx\config'
+$plugin = Join-Path $TarkovDir 'BepInEx\plugins\HideoutInteriors'
 $backup = Join-Path $out 'backup'
 
 $userDotnet = Join-Path $env:LOCALAPPDATA 'Microsoft\dotnet\dotnet.exe'
 $dotnet = if (Test-Path $userDotnet) { $userDotnet } else { 'dotnet' }
-& $dotnet build (Join-Path $root 'Client\HideoutInteriors.csproj') -c Release -p:SelfTest=true "-p:SPTPath=$SPTPath" --nologo -v q
+& $dotnet build (Join-Path $root 'Client\HideoutInteriors.csproj') -c Release -p:SelfTest=true "-p:TarkovDir=$TarkovDir" --nologo -v q
 if ($LASTEXITCODE -ne 0) { throw 'Self-test build failed.' }
 
 # Someone may be playing: never closed from here.
@@ -31,14 +33,14 @@ $startedServer = $false
 try {
     if (-not (Get-Process SPT.Server -ErrorAction SilentlyContinue)) {
         $startedServer = $true
-        $serverLog = Join-Path $SPTPath 'BepInEx\interiors_selftest_server.log'
-        Start-Process (Join-Path $SPTPath 'SPT_Runtime\SPT.Server.exe') -WorkingDirectory (Join-Path $SPTPath 'SPT_Runtime') -WindowStyle Minimized -RedirectStandardOutput $serverLog
+        $serverLog = Join-Path $TarkovDir 'BepInEx\interiors_selftest_server.log'
+        Start-Process (Join-Path $TarkovDir 'SPT_Runtime\SPT.Server.exe') -WorkingDirectory (Join-Path $TarkovDir 'SPT_Runtime') -WindowStyle Minimized -RedirectStandardOutput $serverLog
         $deadline = (Get-Date).AddMinutes(4)
         while ((Get-Date) -lt $deadline -and -not (Select-String -Path $serverLog -Pattern 'Server has started' -Quiet -ErrorAction SilentlyContinue)) { Start-Sleep 3 }
     }
     $env:HIDEOUT_INTERIORS_TEST = $out
     $cfg = '{\"BackendUrl\":\"https://127.0.0.1:6969\",\"Version\":\"live\",\"MatchingVersion\":\"live\"}'
-    Start-Process (Join-Path $SPTPath 'EscapeFromTarkov.exe') -WorkingDirectory $SPTPath -ArgumentList "-token=$ProfileId -config=$cfg"
+    Start-Process (Join-Path $TarkovDir 'EscapeFromTarkov.exe') -WorkingDirectory $TarkovDir -ArgumentList "-force-gfx-jobs native -token=$ProfileId -config=$cfg"
     $results = Join-Path $out 'results.txt'
     $deadline = (Get-Date).AddMinutes($Minutes)
     while ((Get-Date) -lt $deadline) {

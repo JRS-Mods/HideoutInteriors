@@ -2,8 +2,9 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Text.Json.Serialization;
 using EFT.Hideout;
-using Newtonsoft.Json;
+using Il2CppInterop.Runtime.InteropTypes.Arrays;
 using UnityEngine;
 
 namespace HideoutInteriors
@@ -30,10 +31,10 @@ namespace HideoutInteriors
             public float[] Rotation;
             public bool Hidden;
             // How big against how the game has it, along its own X, Y and Z (left out: as the game has it).
-            [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
+            [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
             public float[] Scale;
             // Its group, name, lock, light and whether its animations are stopped.
-            [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
+            [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
             public ThingMeta Meta;
         }
 
@@ -53,6 +54,15 @@ namespace HideoutInteriors
         private const float BiggestItem = 6f;
 
         private static readonly RaycastHit[] rayHits = new RaycastHit[64];
+        private static readonly Il2CppStructArray<RaycastHit> rayBuffer = new Il2CppStructArray<RaycastHit>(64);
+
+        // What a ray goes through, into rayHits (in no order). The game only fills an array of its own kind.
+        private static int CastRay(Ray ray, float distance, QueryTriggerInteraction triggers = QueryTriggerInteraction.Ignore)
+        {
+            int count = Physics.RaycastNonAlloc(ray, rayBuffer, distance, ~0, triggers);
+            for (int i = 0; i < count; i++) rayHits[i] = rayBuffer[i];
+            return count;
+        }
         // Surfaces higher than this over the floor are the pipes and ducts under the ceiling, not shelves.
         private const float HighestShelf = 2.3f;
 
@@ -63,7 +73,7 @@ namespace HideoutInteriors
             try
             {
                 if (File.Exists(itemsFile))
-                    foreach (var entry in JsonConvert.DeserializeObject<Dictionary<string, ItemPlacement>>(File.ReadAllText(itemsFile)) ?? new Dictionary<string, ItemPlacement>())
+                    foreach (var entry in Json.Read<Dictionary<string, ItemPlacement>>(File.ReadAllText(itemsFile)) ?? new Dictionary<string, ItemPlacement>())
                     {
                         ItemPlacement p = entry.Value;
                         if (p?.Position?.Length != 3 || p.Rotation?.Length != 4) continue;
@@ -85,7 +95,7 @@ namespace HideoutInteriors
         {
             if (itemsFile == null) return;
             TidyMeta();
-            try { File.WriteAllText(itemsFile, JsonConvert.SerializeObject(itemLayout, Formatting.Indented)); }
+            try { File.WriteAllText(itemsFile, Json.Write(itemLayout, true)); }
             catch (Exception e) { Plugin.Log.LogWarning($"Couldn't save {itemsFile}: {e.Message}"); }
             itemsStamp = WrittenAt(itemsFile);
         }
@@ -600,9 +610,12 @@ namespace HideoutInteriors
 
         private static void Culled(Transform thing)
         {
-            if (CullingManager.Instance == null) return;
-            foreach (CullingObject culled in thing.GetComponentsInChildren<CullingObject>(true))
-                try { CullingManager.Instance.UpdateSphere(culled); } catch (Exception) { }
+            foreach (CullingObject culled in thing.GetComponentsInChildren<CullingObject>(true)) Culled(culled);
+        }
+
+        private static void Culled(CullingObject culled)
+        {
+            if (culled != null) try { ObjectCulling.Culling.Changed(culled); } catch (Exception) { }
         }
 
         // ---- under the mouse ----------------------------------------------------------------------------------
@@ -650,7 +663,7 @@ namespace HideoutInteriors
         {
             area = null; tooBig = false;
             Ray ray = MouseRay(camera);
-            int count = Physics.RaycastNonAlloc(ray, rayHits, 300, ~0, QueryTriggerInteraction.Ignore);
+            int count = CastRay(ray, 300);
             Array.Sort(rayHits, 0, count, HitDistance.Instance);
             // The point the mouse is on: the first surface that shows (a thing, a shelf, the floor; not a ceiling seen
             // from above, the extension rooms' see-through walls, a thing that's hidden or a duct overhead).
@@ -701,7 +714,7 @@ namespace HideoutInteriors
         {
             Vector3 eye = camera.transform.position, to = b.center - eye;
             float far = to.magnitude;
-            int count = Physics.RaycastNonAlloc(new Ray(eye, to / far), rayHits, far, ~0, QueryTriggerInteraction.Ignore);
+            int count = CastRay(new Ray(eye, to / far), far);
             for (int i = 0; i < count; i++)
             {
                 RaycastHit hit = rayHits[i];
@@ -766,7 +779,7 @@ namespace HideoutInteriors
             Camera camera = ViewCamera();
             if (camera == null) return false;
             Ray ray = MouseRay(camera);
-            int count = Physics.RaycastNonAlloc(ray, rayHits, 300, ~0, QueryTriggerInteraction.Ignore);
+            int count = CastRay(ray, 300);
             float best = float.MaxValue;
             for (int i = 0; i < count; i++)
             {
@@ -784,7 +797,7 @@ namespace HideoutInteriors
         private static float FloorUnder(Vector3 point, Transform skip)
         {
             float floor = point.y;
-            int count = Physics.RaycastNonAlloc(point + Vector3.up * .05f, Vector3.down, rayHits, 6, ~0, QueryTriggerInteraction.Ignore);
+            int count = CastRay(new Ray(point + Vector3.up * .05f, Vector3.down), 6);
             for (int i = 0; i < count; i++)
                 if (rayHits[i].normal.y > .6f && (skip == null || !rayHits[i].collider.transform.IsChildOf(skip))) floor = Mathf.Min(floor, rayHits[i].point.y);
             return floor;
@@ -796,7 +809,7 @@ namespace HideoutInteriors
         {
             HideoutArea best = null;
             float smallest = float.MaxValue;
-            int count = Physics.RaycastNonAlloc(point + Vector3.up * 15, Vector3.down, rayHits, 30, ~0, QueryTriggerInteraction.Collide);
+            int count = CastRay(new Ray(point + Vector3.up * 15, Vector3.down), 30, QueryTriggerInteraction.Collide);
             for (int i = 0; i < count; i++)
             {
                 Collider c = rayHits[i].collider;

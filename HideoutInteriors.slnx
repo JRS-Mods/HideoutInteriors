@@ -1,0 +1,10 @@
+<Solution>
+  <Project Path="Client/HideoutInteriors.csproj" />
+  <!-- Built by the client project, which packs them. Listed for the IDE. -->
+  <Project Path="Browser/HideoutBrowser.csproj">
+    <Build Project="false" />
+  </Project>
+  <Project Path="Fika/HideoutInteriors.Fika.csproj">
+    <Build Project="false" />
+  </Project>
+</Solution>

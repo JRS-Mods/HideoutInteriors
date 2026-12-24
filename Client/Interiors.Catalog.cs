@@ -4,6 +4,7 @@ using System.IO;
 using System.Linq;
 using EFT.Hideout;
 using TMPro;
+using Il2CppInterop.Runtime;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -63,7 +64,7 @@ namespace HideoutInteriors
         {
             if (!Decorating.Value || Time.unscaledTime < nextButtonLook) return;
             nextButtonLook = Time.unscaledTime + .5f;
-            if (overlay == null) overlay = UnityEngine.Object.FindObjectOfType<HideoutScreenOverlay>();
+            if (overlay == null) overlay = UnityEngine.Object.FindAnyObjectByType<HideoutScreenOverlay>();
             if (overlay == null) return;
             ComplementaryButton custom = overlay._customizationButton, generator = overlay._generatorButton;
             if (custom == null || generator == null) return;
@@ -141,7 +142,7 @@ namespace HideoutInteriors
             foreach (HideoutArea area in Areas())
             {
                 if (Key(area) == null) continue;
-                foreach (Transform t in area.transform.Cast<Transform>().Where(IsLevel).SelectMany(l => ItemsUnder(l, false)).ToList())
+                foreach (Transform t in Enumerable.Range(0, area.transform.childCount).Select(area.transform.GetChild).Where(IsLevel).SelectMany(l => ItemsUnder(l, false)).ToList())
                 {
                     if (t.GetComponent<DecorTag>() != null || !ForPanel(t.name) || GameSlot(t)) continue;
                     ItemOf(t, out HideoutArea from);
@@ -252,7 +253,7 @@ namespace HideoutInteriors
         // game's screen is (a screen of our own could be bigger than the window when the game draws at another size).
         private static Canvas HostCanvas()
         {
-            if (overlay == null) overlay = UnityEngine.Object.FindObjectOfType<HideoutScreenOverlay>();
+            if (overlay == null) overlay = UnityEngine.Object.FindAnyObjectByType<HideoutScreenOverlay>();
             Canvas c = overlay != null ? overlay.GetComponentInParent<Canvas>() : null;
             return c != null ? c.rootCanvas : null;
         }
@@ -277,11 +278,11 @@ namespace HideoutInteriors
             if (catalog == null && !quickUse) BuildCatalog();
             if (font == null)
                 font = overlay != null ? overlay.GetComponentsInChildren<TextMeshProUGUI>(true).Select(t => t.font).FirstOrDefault(f => f != null) : null;
-            if (font == null) font = UnityEngine.Object.FindObjectOfType<AreaIcon>()?._currentAreaLevel?.font;
+            if (font == null) font = UnityEngine.Object.FindAnyObjectByType<AreaIcon>()?._currentAreaLevel?.font;
             buttons.Clear(); tabButtons.Clear(); cells.Clear(); hiddenCells.Clear(); mediaCells.Clear(); mediaThumbs.Clear();
             typing = false;
 
-            ui = new GameObject("Hideout Interiors decor screen", typeof(RectTransform));
+            ui = new GameObject("Hideout Interiors decor screen", Il2CppType.Of<RectTransform>());
             var canvas = ui.AddComponent<Canvas>();
             // In first person the overview's screen is off: a screen of our own.
             Canvas host = quickFp ? null : HostCanvas();
@@ -456,7 +457,7 @@ namespace HideoutInteriors
 
         private static RectTransform UiRect(string name, Transform parent, Vector2 min, Vector2 max, Vector2 pivot)
         {
-            var r = new GameObject(name, typeof(RectTransform)).GetComponent<RectTransform>();
+            var r = new GameObject(name, Il2CppType.Of<RectTransform>()).GetComponent<RectTransform>();
             r.gameObject.layer = parent.gameObject.layer;
             r.SetParent(parent, false);
             r.anchorMin = min; r.anchorMax = max; r.pivot = pivot;
@@ -487,7 +488,7 @@ namespace HideoutInteriors
         {
             try
             {
-                if (overlay == null) overlay = UnityEngine.Object.FindObjectOfType<HideoutScreenOverlay>();
+                if (overlay == null) overlay = UnityEngine.Object.FindAnyObjectByType<HideoutScreenOverlay>();
                 GameObject bar = overlay?._areasPanel?.gameObject;
                 if (bar == null) return;
                 if (!show) { barWasOn = bar.activeSelf; bar.SetActive(false); }

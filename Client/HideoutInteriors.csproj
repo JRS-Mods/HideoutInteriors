@@ -1,24 +1,29 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
-    <TargetFramework>net472</TargetFramework>
+    <TargetFramework>net10.0</TargetFramework>
     <AssemblyName>HideoutInteriors</AssemblyName>
+    <RootNamespace>HideoutInteriors</RootNamespace>
+    <Version>2.0.0</Version>
     <Authors>JRS</Authors>
     <Company>JRS</Company>
     <Copyright>Copyright © 2026 JRS</Copyright>
-    <RootNamespace>HideoutInteriors</RootNamespace>
     <LangVersion>latest</LangVersion>
-    <Version>1.2.0</Version>
-    <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <Deterministic>true</Deterministic>
     <DebugType>none</DebugType>
-    <GenerateDocumentationFile>false</GenerateDocumentationFile>
-    <NoWarn>$(NoWarn);CS1591</NoWarn>
-    <SPTPath Condition="'$(SPTPath)' == ''">F:\SPT</SPTPath>
-    <Managed>$(SPTPath)\EscapeFromTarkov_Data\Managed</Managed>
-    <BepInExCore>$(SPTPath)\BepInEx\core</BepInExCore>
+    <GenerateDependencyFile>false</GenerateDependencyFile>
+    <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
   </PropertyGroup>
 
-  <!-- The mod trying itself in the game (Interiors.SelfTest.cs): only with -p:SelfTest=true, never in a release. -->
+  <PropertyGroup>
+    <TarkovDir Condition="'$(TarkovDir)' == ''">$(MSBuildProjectDirectory)\..\..\..\SPT 5</TarkovDir>
+    <DeployToGame Condition="'$(DeployToGame)' == ''">false</DeployToGame>
+    <FikaCore>$(TarkovDir)\BepInEx\plugins\Fika\Fika.Core.dll</FikaCore>
+  </PropertyGroup>
+
+  <!-- The mod trying itself in the game (Interiors.SelfTest.cs). Never packed. -->
   <PropertyGroup Condition="'$(SelfTest)' == 'true'">
     <DefineConstants>$(DefineConstants);SELFTEST</DefineConstants>
     <OutputPath>bin\SelfTest\</OutputPath>
@@ -26,39 +31,55 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <Reference Include="BepInEx" HintPath="$(BepInExCore)\BepInEx.dll" Private="false" />
-    <Reference Include="0Harmony" HintPath="$(BepInExCore)\0Harmony.dll" Private="false" />
-    <Reference Include="Assembly-CSharp" HintPath="$(Managed)\Assembly-CSharp.dll" Private="false" />
-    <Reference Include="spt-common" HintPath="$(SPTPath)\BepInEx\plugins\spt\spt-common.dll" Private="false" />
-    <Reference Include="ItemComponent.Types" HintPath="$(Managed)\ItemComponent.Types.dll" Private="false" />
-    <Reference Include="Newtonsoft.Json" HintPath="$(Managed)\Newtonsoft.Json.dll" Private="false" />
-    <Reference Include="Comfort" HintPath="$(Managed)\Comfort.dll" Private="false" />
-    <Reference Include="Comfort.Unity" HintPath="$(Managed)\Comfort.Unity.dll" Private="false" />
-    <Reference Include="Sirenix.Serialization" HintPath="$(Managed)\Sirenix.Serialization.dll" Private="false" />
-    <Reference Include="UnityEngine" HintPath="$(Managed)\UnityEngine.dll" Private="false" />
-    <Reference Include="UnityEngine.CoreModule" HintPath="$(Managed)\UnityEngine.CoreModule.dll" Private="false" />
-    <Reference Include="UnityEngine.AudioModule" HintPath="$(Managed)\UnityEngine.AudioModule.dll" Private="false" />
-    <Reference Include="UnityEngine.InputLegacyModule" HintPath="$(Managed)\UnityEngine.InputLegacyModule.dll" Private="false" />
-    <Reference Include="UnityEngine.AIModule" HintPath="$(Managed)\UnityEngine.AIModule.dll" Private="false" />
-    <Reference Include="UnityEngine.PhysicsModule" HintPath="$(Managed)\UnityEngine.PhysicsModule.dll" Private="false" />
-    <Reference Include="UnityEngine.AssetBundleModule" HintPath="$(Managed)\UnityEngine.AssetBundleModule.dll" Private="false" />
-    <Reference Include="UnityEngine.AnimationModule" HintPath="$(Managed)\UnityEngine.AnimationModule.dll" Private="false" />
-    <Reference Include="UnityEngine.ImageConversionModule" HintPath="$(Managed)/UnityEngine.ImageConversionModule.dll" Private="false" />
-    <Reference Include="UnityEngine.UI" HintPath="$(Managed)\UnityEngine.UI.dll" Private="false" />
-    <Reference Include="UnityEngine.UIModule" HintPath="$(Managed)\UnityEngine.UIModule.dll" Private="false" />
-    <Reference Include="UnityEngine.TextRenderingModule" HintPath="$(Managed)\UnityEngine.TextRenderingModule.dll" Private="false" />
-    <Reference Include="Unity.TextMeshPro" HintPath="$(Managed)\Unity.TextMeshPro.dll" Private="false" />
-    <Reference Include="UnityEngine.VideoModule" HintPath="$(Managed)\UnityEngine.VideoModule.dll" Private="false" />
-    <Reference Include="UnityEngine.UnityWebRequestModule" HintPath="$(Managed)\UnityEngine.UnityWebRequestModule.dll" Private="false" />
-    <Reference Include="UnityEngine.IMGUIModule" HintPath="$(Managed)\UnityEngine.IMGUIModule.dll" Private="false" />
-    <Reference Include="Cinemachine" HintPath="$(Managed)\Cinemachine.dll" Private="false" />
-    <Reference Include="UnityEngine.ScreenCaptureModule" HintPath="$(Managed)\UnityEngine.ScreenCaptureModule.dll" Private="false" />
-    <Reference Include="UnityEngine.ParticleSystemModule" HintPath="$(Managed)\UnityEngine.ParticleSystemModule.dll" Private="false" />
+    <!-- Matches the BepInEx build SPT 5.0.0 ships. -->
+    <PackageReference Include="BepInEx.Unity.IL2CPP" Version="6.0.0-be.94" IncludeAssets="compile" PrivateAssets="all" />
+    <PackageReference Include="EscapeFromTushonka.GameLibs" Version="1.3.5.1-*" PrivateAssets="all" />
+    <PackageReference Include="SPTushonka.Modules" Version="5.0.*" IncludeAssets="compile" PrivateAssets="all" />
   </ItemGroup>
 
   <ItemGroup>
-    <!-- The co-op link: built against Fika, loaded only where Fika is installed. -->
     <InternalsVisibleTo Include="HideoutInteriors.Fika" />
   </ItemGroup>
+
+  <!-- The Fika link references this project, so it can only be built after it. -->
+  <Target Name="BuildAddons" AfterTargets="Build" Condition="'$(SelfTest)' != 'true'">
+    <Warning Condition="!Exists('$(FikaCore)')" Text="No Fika under '$(TarkovDir)', so the zip has no co-op link. Pass -p:TarkovDir=&lt;SPT 5.0 folder&gt;." />
+    <ItemGroup>
+      <Addon Include="..\Browser\HideoutBrowser.csproj" />
+      <Addon Include="..\Fika\HideoutInteriors.Fika.csproj" Condition="Exists('$(FikaCore)')" />
+    </ItemGroup>
+    <MSBuild Projects="@(Addon)" Targets="Restore" Properties="Configuration=$(Configuration);MSBuildRestoreSessionId=$([System.Guid]::NewGuid())" />
+    <MSBuild Projects="@(Addon)" Targets="Build" Properties="Configuration=$(Configuration);BuildProjectReferences=false">
+      <Output TaskParameter="TargetOutputs" ItemName="AddonAssembly" />
+    </MSBuild>
+  </Target>
+
+  <!-- Every build packs HideoutInteriors.zip into the repository root. It extracts into the SPT folder. -->
+  <Target Name="PackageZip" AfterTargets="BuildAddons" Condition="'$(SelfTest)' != 'true'">
+    <ItemGroup>
+      <PluginFile Include="$(TargetPath);assets\*.png;..\README.md;..\LICENSE.txt" />
+      <PluginFile Include="@(AddonAssembly)" Condition="'%(Extension)' == '.dll'" />
+      <BrowserFile Include="@(AddonAssembly)" Condition="'%(Extension)' == '.exe'" />
+      <BrowserFile Include="@(BrowserFile->'%(FullPath).config');@(BrowserFile->'%(RootDir)%(Directory)Microsoft.Web.WebView2.Core.dll');@(BrowserFile->'%(RootDir)%(Directory)Microsoft.Web.WebView2.WinForms.dll');@(BrowserFile->'%(RootDir)%(Directory)WebView2Loader.dll')" />
+    </ItemGroup>
+    <PropertyGroup>
+      <ZipStagingDir>$(MSBuildProjectDirectory)\$(IntermediateOutputPath)zip-staging\</ZipStagingDir>
+      <ZipInternalPath>BepInEx\plugins\$(AssemblyName)</ZipInternalPath>
+      <ZipOutputFile>$([System.IO.Path]::GetFullPath('$(MSBuildProjectDirectory)\..\$(AssemblyName).zip'))</ZipOutputFile>
+    </PropertyGroup>
+    <RemoveDir Directories="$(ZipStagingDir)" />
+    <Copy SourceFiles="@(PluginFile)" DestinationFolder="$(ZipStagingDir)$(ZipInternalPath)" />
+    <Copy SourceFiles="@(BrowserFile)" DestinationFolder="$(ZipStagingDir)$(ZipInternalPath)\browser" />
+    <ZipDirectory SourceDirectory="$(ZipStagingDir)" DestinationFile="$(ZipOutputFile)" Overwrite="true" />
+    <RemoveDir Directories="$(ZipStagingDir)" />
+    <Message Importance="high" Text="Packaged $(TargetFileName) -&gt; $(ZipOutputFile) (inside zip: $(ZipInternalPath))" />
+  </Target>
+
+  <Target Name="DeployToGame" AfterTargets="PackageZip" Condition="'$(DeployToGame)' == 'true'">
+    <Error Condition="!Exists('$(TarkovDir)\BepInEx')" Text="No BepInEx folder under '$(TarkovDir)'. Pass -p:TarkovDir=&lt;SPT 5.0 folder&gt;." />
+    <Copy SourceFiles="@(PluginFile)" DestinationFolder="$(TarkovDir)\BepInEx\plugins\$(AssemblyName)" />
+    <Copy SourceFiles="@(BrowserFile)" DestinationFolder="$(TarkovDir)\BepInEx\plugins\$(AssemblyName)\browser" />
+    <Message Importance="high" Text="Deployed $(TargetFileName) -&gt; $(TarkovDir)\BepInEx\plugins\$(AssemblyName)" />
+  </Target>
 
 </Project>

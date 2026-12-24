@@ -1,6 +1,14 @@
 # Changelog
 
-## 1.2.0
+## Unreleased
+
+Requires SPT 5.0.x: this version doesn't load on SPT 4.1.x. Client-side only.
+
+### Changed
+
+- Ported to SPT 5.0 (IL2CPP, BepInEx 6, .NET 10). The layout, prefab and decoration files are in the same format as before.
+
+## 2.0.0
 
 Requires SPT 4.1.x. Client-side only. Install over 1.1.0: everything you've moved, hidden or placed is kept.
 

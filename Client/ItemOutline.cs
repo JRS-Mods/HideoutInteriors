@@ -1,29 +1,28 @@
 using System;
 using System.Collections.Generic;
-using HarmonyLib;
-using Newtonsoft.Json;
+using System.Text.Json.Serialization;
+using EFT.CameraControl;
+using RenderStackStructure.HighlightStructure;
 using UnityEngine;
 using UnityEngine.Rendering;
+using Renderers = Il2CppSystem.Collections.Generic.List<UnityEngine.Renderer>;
 
 namespace HideoutInteriors
 {
     /// <summary>
-    /// The outline round things pointed at or selected: the game's own (<see cref="HighLightMesh"/> on the main camera,
-    /// the white line round an area you point at on the overview). A copy of it with the same material draws nothing
-    /// here (checked in game), so this lends the game's one our things: it outlines whatever its target holds, so it's
-    /// given an empty target of ours and our things' meshes directly. While the game outlines an area of its own
-    /// (an icon pointed at), it's left alone, and our things come back after.
+    /// The outline round things pointed at or selected: the game's own (<see cref="Highlight"/> of the render stack, the
+    /// white line round an area you point at on the overview), given our things' renderers. While the game outlines an
+    /// area of its own (an icon pointed at), it's left alone, and our things come back after.
     /// </summary>
     internal static class ItemOutline
     {
-        private static readonly AccessTools.FieldRef<HighLightMesh, HighLightMesh.Part[]> parts = AccessTools.FieldRefAccess<HighLightMesh, HighLightMesh.Part[]>("_targetParts");
-        private static readonly AccessTools.FieldRef<HighLightMesh, Transform> lastTarget = AccessTools.FieldRefAccess<HighLightMesh, Transform>("_lastTarget");
-
-        private static Transform holder;
-        private static HighLightMesh.Part[] ours = new HighLightMesh.Part[0];
+        private static Renderers ours = new Renderers();
+        private static bool changed;
         private static Color color = Color.white;
         private static readonly List<Transform> things = new List<Transform>();
-        private static float gameWidth = -1;
+        // The game's outline while it has our things, and how thick it was.
+        private static Highlight lent;
+        private static float gameWidth;
         private const float Width = 3f;
 
         /// <summary>Outlines these things in this colour (nothing: lets the game's outline go).</summary>
@@ -34,71 +33,58 @@ namespace HideoutInteriors
             if (same) return;
             color = tint;
             things.Clear(); things.AddRange(those);
-            var list = new List<HighLightMesh.Part>();
+            ours = new Renderers();
             foreach (Transform t in things)
             {
                 if (t == null) continue;
                 foreach (Renderer r in t.GetComponentsInChildren<Renderer>(false))
-                {
-                    if (!r.enabled) continue;
-                    // The game's part copies a skin's mesh as it's made: with none, that threw and shut decor mode.
-                    if (r is SkinnedMeshRenderer smr) { if (smr.sharedMesh != null) list.Add(new HighLightMesh.Part(null, smr.transform, smr)); }
-                    else if (r is MeshRenderer && r.shadowCastingMode != ShadowCastingMode.ShadowsOnly && r.TryGetComponent(out MeshFilter f) && f.sharedMesh != null)
-                        list.Add(new HighLightMesh.Part(f.sharedMesh, r.transform));
-                }
+                    if (r.enabled && (r is SkinnedMeshRenderer || (r is MeshRenderer && r.shadowCastingMode != ShadowCastingMode.ShadowsOnly))) ours.Add(r);
             }
-            DropBaked();
-            ours = list.ToArray();
+            changed = true;
             Apply();
-        }
-
-        // The game's part for a skinned thing (a cat, a mannequin) bakes it into a mesh of its own, which nothing
-        // destroys: one was left behind each time the mouse went onto one and off again.
-        private static void DropBaked()
-        {
-            foreach (HighLightMesh.Part p in ours)
-                if (p != null && !ReferenceEquals(p._smr, null) && p._mesh != null) UnityEngine.Object.Destroy(p._mesh);
         }
 
         /// <summary>Every frame: our things are outlined unless the game is outlining one of its areas.</summary>
         public static void Apply()
         {
-            HighLightMesh line = null;
-            try { line = EFT.CameraControl.CameraManager.Instance?.MeshHighlighter; } catch (Exception) { }
+            Highlight line = null;
+            try { line = CameraManager.Instance?.EffectsController?.MeshHighlighter?.TryCast<HighlighterController>()?._highlight?.TryCast<Highlight>(); }
+            catch (Exception) { }
             if (line == null) return;
-            // Ours even once our target's gone with the hideout's scene (it's the game's camera's, which stays).
-            bool mine = !ReferenceEquals(holder, null) && ReferenceEquals(line.Target, holder);
-            if (ours.Length == 0)
+            // The game giving it a target of its own takes our renderers off it.
+            bool mine = lent != null && line.Pointer == lent.Pointer && line._useRenderers;
+            if (ours.Count == 0)
             {
-                if (mine) Release(line);
+                if (mine) { line.Target = null; line.Enabled = false; }
+                GiveBack();
                 return;
             }
             // The game's own (an area pointed at): it goes first.
-            if (!mine && line.enabled && line.Target != null) return;
-            if (holder == null) holder = new GameObject("Hideout extensions outline target").transform;
-            if (!mine && gameWidth < 0) gameWidth = line.LineWidth;
+            if (!mine && line.Enabled && line.Target != null) return;
+            if (lent == null || line.Pointer != lent.Pointer)
+            {
+                GiveBack();
+                lent = line;
+                gameWidth = line.Profile._lineWidth;
+            }
             line.Color = color;
-            line.LineWidth = Width;
-            line.Target = holder;
-            lastTarget(line) = holder;   // so it doesn't look for renderers under our empty target
-            parts(line) = ours;
-            if (!line.enabled) line.enabled = true;
+            line.Profile._lineWidth = Width;
+            if (!mine || changed) line.SetRenderers(ours.Cast<Il2CppSystem.Collections.Generic.IReadOnlyList<Renderer>>());
+            changed = false;
+            if (!line.Enabled) line.Enabled = true;
         }
 
-        private static void Release(HighLightMesh line)
+        private static void GiveBack()
         {
-            line.Target = null;
-            parts(line) = null;
-            line.enabled = false;
-            if (gameWidth >= 0) { line.LineWidth = gameWidth; gameWidth = -1; }
+            if (lent != null && lent.Profile != null) lent.Profile._lineWidth = gameWidth;
+            lent = null;
         }
 
         /// <summary>No more outlines from us (decor mode closed, the hideout left).</summary>
         public static void Clear()
         {
             things.Clear();
-            DropBaked();
-            ours = new HighLightMesh.Part[0];
+            ours = new Renderers();
             Apply();
         }
     }
@@ -106,6 +92,8 @@ namespace HideoutInteriors
     /// <summary>Marks a decoration (a copy of one of the hideout's things put in from decor mode) with its id.</summary>
     internal sealed class DecorTag : MonoBehaviour
     {
+        public DecorTag(IntPtr pointer) : base(pointer) { }
+
         public string Id;
         public string Source;
         // How big against the thing it copies (1 = as the game has it), and that thing's size in the world.
@@ -137,21 +125,21 @@ namespace HideoutInteriors
     /// </summary>
     internal sealed class ThingMeta
     {
-        [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
         public string Group;
-        [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
         public string Label;
-        [JsonProperty(DefaultValueHandling = DefaultValueHandling.Ignore)]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
         public bool Locked;
-        [JsonProperty(DefaultValueHandling = DefaultValueHandling.Ignore)]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
         public bool LightOff;
         // "#rrggbb", or left out for the lamp's own colour.
-        [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
         public string LightColor;
         // How bright against its own (1).
-        [JsonProperty(DefaultValueHandling = DefaultValueHandling.Ignore), System.ComponentModel.DefaultValue(1f)]
+        [System.ComponentModel.DefaultValue(1f)]
         public float LightPower = 1;
-        [JsonProperty(DefaultValueHandling = DefaultValueHandling.Ignore)]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
         public bool Open, Alive, Wander, Still;
 
         [JsonIgnore]

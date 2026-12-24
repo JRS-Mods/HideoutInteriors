@@ -4,6 +4,7 @@ using System.Linq;
 using System.Text.RegularExpressions;
 using EFT.Interactive;
 using JsonType;
+using Il2CppInterop.Runtime;
 using UnityEngine;
 
 namespace HideoutInteriors
@@ -55,7 +56,7 @@ namespace HideoutInteriors
             MeshRenderer renderer = t.GetComponent<MeshRenderer>();
             if (filter != null && renderer != null && filter.sharedMesh != null && renderer.enabled)
             {
-                var body = new GameObject("Body", typeof(MeshFilter), typeof(MeshRenderer));
+                var body = new GameObject("Body", Il2CppType.Of<MeshFilter>(), Il2CppType.Of<MeshRenderer>());
                 body.layer = t.gameObject.layer;
                 body.transform.SetParent(t, false);
                 body.transform.SetParent(pivot, true);
@@ -276,15 +277,15 @@ namespace HideoutInteriors
             Vector3 along = to - from;
             float far = along.magnitude;
             if (far < .3f) return false;
-            int count = Physics.RaycastNonAlloc(new Ray(from, along / far), rayHits, far + .3f, ~0, QueryTriggerInteraction.Ignore);
+            int count = CastRay(new Ray(from, along / far), far + .3f);
             for (int i = 0; i < count; i++)
                 if (!rayHits[i].collider.transform.IsChildOf(t)) return false;
             // The floor there is the floor here (not a step down, not a table).
             float lift = float.MaxValue, goalLift = float.MaxValue;
-            count = Physics.RaycastNonAlloc(from, Vector3.down, rayHits, 3, ~0, QueryTriggerInteraction.Ignore);
+            count = CastRay(new Ray(from, Vector3.down), 3);
             for (int i = 0; i < count; i++)
                 if (!rayHits[i].collider.transform.IsChildOf(t) && rayHits[i].normal.y > .6f) lift = Mathf.Min(lift, rayHits[i].distance);
-            count = Physics.RaycastNonAlloc(to, Vector3.down, rayHits, 3, ~0, QueryTriggerInteraction.Ignore);
+            count = CastRay(new Ray(to, Vector3.down), 3);
             for (int i = 0; i < count; i++)
                 if (!rayHits[i].collider.transform.IsChildOf(t) && rayHits[i].normal.y > .6f) goalLift = Mathf.Min(goalLift, rayHits[i].distance);
             if (lift == float.MaxValue || goalLift == float.MaxValue || Mathf.Abs(lift - goalLift) > .12f) return false;

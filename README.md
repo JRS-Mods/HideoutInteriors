@@ -12,7 +12,7 @@ It works on its own or alongside Hideout Extensions: areas moved there take the 
 
 ## Installing
 
-Needs SPT 4.1.x (made on 4.1.6). Works alongside Fika 2.4: decorating is your own hideout's, and in a raid the players' layouts are sent to one another (see **Co-op and raids**). Unzip into your SPT folder so that `BepInEx/plugins/HideoutInteriors` exists, then start the game. It's client-only: nothing goes in the server.
+Needs SPT 5.0.x (on SPT 4.1.x, use 1.2.0). Works alongside Fika: decorating is your own hideout's, and in a raid the players' layouts are sent to one another (see **Co-op and raids**). Unzip into your SPT folder so that `BepInEx/plugins/HideoutInteriors` exists, then start the game. It's client-only: nothing goes in the server.
 
 | Folder | What it is |
 | --- | --- |
@@ -228,6 +228,16 @@ Press **F12** in game and open **JRS-HideoutInteriors**, or edit `BepInEx/config
 ## Uninstalling
 
 Delete `BepInEx/plugins/HideoutInteriors`. The hideout is as the game has it again; your files in `BepInEx/config` stay, so it all comes back if you put the mod back.
+
+## Building
+
+Needs the .NET 10 SDK. The game, BepInEx and SPT references come from NuGet; only the co-op link needs an SPT 5.0 folder with Fika in it.
+
+```
+dotnet build Client -c Release "-p:TarkovDir=C:\path\to\SPT"
+```
+
+That builds the mod, the browser helper and the co-op link, and packs `HideoutInteriors.zip` in the repository's root. Add `-p:DeployToGame=true` to put it in that SPT folder too.
 
 ## Licence
 

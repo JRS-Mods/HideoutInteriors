@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
-using Newtonsoft.Json;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
@@ -34,7 +33,7 @@ namespace HideoutInteriors
             try
             {
                 if (File.Exists(ChannelsFile))
-                    channels = (JsonConvert.DeserializeObject<List<Channel>>(File.ReadAllText(ChannelsFile)) ?? channels).Where(c => !string.IsNullOrWhiteSpace(c?.Url)).ToList();
+                    channels = (Json.Read<List<Channel>>(File.ReadAllText(ChannelsFile)) ?? channels).Where(c => !string.IsNullOrWhiteSpace(c?.Url)).ToList();
             }
             catch (Exception e) { Plugin.Log.LogWarning($"Couldn't read {ChannelsFile}, so there are no saved channels: {e.Message}"); }
             return channels;
@@ -42,7 +41,7 @@ namespace HideoutInteriors
 
         private static void SaveChannels()
         {
-            try { File.WriteAllText(ChannelsFile, JsonConvert.SerializeObject(Channels(), Formatting.Indented)); }
+            try { File.WriteAllText(ChannelsFile, Json.Write(Channels(), true)); }
             catch (Exception e) { Plugin.Log.LogWarning($"Couldn't save {ChannelsFile}: {e.Message}"); }
         }
 

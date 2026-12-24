@@ -5,8 +5,8 @@ using System.Linq;
 using BepInEx.Configuration;
 using EFT.Hideout;
 using EFT.InputSystem;
-using HarmonyLib;
-using Newtonsoft.Json;
+using Il2CppInterop.Runtime.InteropTypes.Arrays;
+using System.Text.Json.Serialization;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
@@ -33,33 +33,33 @@ namespace HideoutInteriors
             public float[] Position;
             public float[] Rotation;
             // How big against what it copies (1: as the game has it).
-            [JsonProperty(DefaultValueHandling = DefaultValueHandling.Ignore), System.ComponentModel.DefaultValue(1f)]
+            [System.ComponentModel.DefaultValue(1f)]
             public float Scale = 1;
             // Stretched along its own X, Y and Z on top of that (left out: its own shape).
-            [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
+            [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
             public float[] Stretch;
             // Posters and TV screens: the picture or video, the face's size (a height of 0 follows the picture), muted,
             // and how loud (of the settings' video volume).
-            [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
+            [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
             public string Media;
-            [JsonProperty(DefaultValueHandling = DefaultValueHandling.Ignore)]
+            [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
             public float Width, Height;
-            [JsonProperty(DefaultValueHandling = DefaultValueHandling.Ignore)]
+            [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
             public bool Muted;
-            [JsonProperty(DefaultValueHandling = DefaultValueHandling.Ignore), System.ComponentModel.DefaultValue(1f)]
+            [System.ComponentModel.DefaultValue(1f)]
             public float Volume = 1;
             // How bright a screen is (of the settings' screen brightness).
-            [JsonProperty(DefaultValueHandling = DefaultValueHandling.Ignore), System.ComponentModel.DefaultValue(1f)]
+            [System.ComponentModel.DefaultValue(1f)]
             public float Brightness = 1;
             // A list it goes through in order, how long each picture stays, and its frame's style.
-            [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
+            [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
             public string[] Playlist;
-            [JsonProperty(DefaultValueHandling = DefaultValueHandling.Ignore)]
+            [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
             public float Interval;
-            [JsonProperty(DefaultValueHandling = DefaultValueHandling.Ignore)]
+            [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
             public int Frame;
             // Its group, name, lock, light and what it does.
-            [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
+            [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
             public ThingMeta Meta;
 
             // What a decoration's tag says of its size and what it shows, kept.
@@ -149,7 +149,7 @@ namespace HideoutInteriors
             try
             {
                 if (File.Exists(decorFile))
-                    foreach (var entry in JsonConvert.DeserializeObject<Dictionary<string, DecorRecord>>(File.ReadAllText(decorFile)) ?? new Dictionary<string, DecorRecord>())
+                    foreach (var entry in Json.Read<Dictionary<string, DecorRecord>>(File.ReadAllText(decorFile)) ?? new Dictionary<string, DecorRecord>())
                         if (entry.Value?.Source != null && entry.Value.Position?.Length == 3 && entry.Value.Rotation?.Length == 4) decorLayout[entry.Key] = entry.Value;
             }
             catch (Exception e)
@@ -163,7 +163,7 @@ namespace HideoutInteriors
         {
             RefreshLimits();
             if (decorFile == null) return;
-            try { File.WriteAllText(decorFile, JsonConvert.SerializeObject(decorLayout, Formatting.Indented)); }
+            try { File.WriteAllText(decorFile, Json.Write(decorLayout, true)); }
             catch (Exception e) { Plugin.Log.LogWarning($"Couldn't save {decorFile}: {e.Message}"); }
             decorStamp = WrittenAt(decorFile);
         }
@@ -626,9 +626,7 @@ namespace HideoutInteriors
             foreach (Carry c in carrying)
                 if (c.Thing != null) c.Thing.SetPositionAndRotation(at + turn * c.Offset, turn * c.FromRotation);
             SnapToEdges();
-            if (CullingManager.Instance != null)
-                foreach (CullingObject culled in carryCulled)
-                    if (culled != null) try { CullingManager.Instance.UpdateSphere(culled); } catch (Exception) { }
+            foreach (CullingObject culled in carryCulled) Culled(culled);
         }
 
         private static void EndDrag()
@@ -826,22 +824,6 @@ namespace HideoutInteriors
 
         // ---- patches ------------------------------------------------------------------------------------------
 
-        internal static void PatchDecor(Harmony harmony)
-        {
-            var command = AccessTools.Method(typeof(HideoutScreenOverlay), nameof(HideoutScreenOverlay.TranslateCommand));
-            if (command != null) harmony.Patch(command, prefix: new HarmonyMethod(typeof(Interiors), nameof(Command)));
-            var edge = AccessTools.Method(typeof(FreeSpaceCameraMover), nameof(FreeSpaceCameraMover.MoveAccordingMousePosition));
-            if (edge != null) harmony.Patch(edge, prefix: new HarmonyMethod(typeof(Interiors), nameof(EdgePan)));
-            // While the search box has the keyboard, the overview's keys (WASD, Q and E) leave the camera alone.
-            var move = AccessTools.Method(typeof(FreeSpaceCameraMover), nameof(FreeSpaceCameraMover.Move), new[] { typeof(Vector3) });
-            if (move != null) harmony.Patch(move, prefix: new HarmonyMethod(typeof(Interiors), nameof(NotTyping)));
-            var turn = AccessTools.Method(typeof(FreeSpaceCameraMover), nameof(FreeSpaceCameraMover.Rotate));
-            if (turn != null) harmony.Patch(turn, prefix: new HarmonyMethod(typeof(Interiors), nameof(NotTyping)));
-            // Using a screen in first person: the player stands still and the mouse is free.
-            var input = AccessTools.Method(typeof(InputNode), nameof(InputNode.TranslateInput));
-            if (input != null) harmony.Patch(input, prefix: new HarmonyMethod(typeof(Interiors), nameof(PlayerInput)));
-        }
-
         // In decor mode Escape closes it (not the hideout), Enter doesn't walk in, and the wheel over the panel scrolls
         // it instead of zooming.
         private static bool Command(ECommand command, ref InputNode.ETranslateResult __result)
@@ -919,13 +901,11 @@ namespace HideoutInteriors
         private static GameObject tipUi;
         private static RectTransform tipRoot, tip;
         private static TextMeshProUGUI tipText;
-        private static readonly AccessTools.FieldRef<HideoutScreenOverlay, AreaScreenSubstrate> substrate =
-            AccessTools.FieldRefAccess<HideoutScreenOverlay, AreaScreenSubstrate>("_areaSubstrate");
 
         // An area's own screen is open (the overview's camera is on it).
         private static bool AreaOpen()
         {
-            try { return overlay != null && substrate(overlay) is AreaScreenSubstrate s && s != null && s.gameObject.activeSelf; }
+            try { return overlay != null && overlay._areaSubstrate is AreaScreenSubstrate s && s != null && s.gameObject.activeSelf; }
             catch (Exception) { return false; }
         }
 
@@ -933,7 +913,7 @@ namespace HideoutInteriors
         private static void Tip()
         {
             if (tipUi != null || uiRoot == null) return;
-            if (font == null) font = UnityEngine.Object.FindObjectOfType<AreaIcon>()?._currentAreaLevel?.font;
+            if (font == null) font = UnityEngine.Object.FindAnyObjectByType<AreaIcon>()?._currentAreaLevel?.font;
             tipRoot = uiRoot;
             tip = UiRect("Tip", tipRoot, new Vector2(.5f, .5f), new Vector2(.5f, .5f), new Vector2(0, 1));
             tipUi = tip.gameObject;
@@ -1006,7 +986,19 @@ namespace HideoutInteriors
 
         // ---- giving things to an area by its icon ----------------------------------------------------------------
 
-        private static readonly List<UnityEngine.EventSystems.RaycastResult> uiHits = new List<UnityEngine.EventSystems.RaycastResult>();
+        private static readonly List<GameObject> uiHits = new List<GameObject>();
+        private static readonly Il2CppSystem.Collections.Generic.List<UnityEngine.EventSystems.RaycastResult> uiResults = new Il2CppSystem.Collections.Generic.List<UnityEngine.EventSystems.RaycastResult>();
+
+        // The UI under the mouse, topmost first, into uiHits.
+        private static void LookAtUi(UnityEngine.EventSystems.EventSystem events)
+        {
+            uiHits.Clear();
+            if (pointer == null || pointerSystem != events) { pointer = new UnityEngine.EventSystems.PointerEventData(events); pointerSystem = events; }
+            pointer.position = Input.mousePosition;
+            events.RaycastAll(pointer, uiResults);
+            for (int i = 0; i < uiResults.Count; i++)
+                if (uiResults[i].gameObject is GameObject hit && hit != null) uiHits.Add(hit);
+        }
         private static UnityEngine.EventSystems.PointerEventData pointer;
         private static UnityEngine.EventSystems.EventSystem pointerSystem;
 
@@ -1034,19 +1026,15 @@ namespace HideoutInteriors
 
         private static HideoutArea FindIcon(UnityEngine.EventSystems.EventSystem events)
         {
-            uiHits.Clear();
-            if (pointer == null || pointerSystem != events) { pointer = new UnityEngine.EventSystems.PointerEventData(events); pointerSystem = events; }
-            pointer.position = Input.mousePosition;
-            events.RaycastAll(pointer, uiHits);
+            LookAtUi(events);
             // An open area panel under the mouse: what's behind it isn't picked.
-            if (uiHits.Any(h => h.gameObject != null && h.gameObject.GetComponentInParent<AreaScreenSubstrate>() != null)) return null;
-            foreach (var hit in uiHits)
+            if (uiHits.Any(h => h.GetComponentInParent<AreaScreenSubstrate>() != null)) return null;
+            foreach (GameObject hit in uiHits)
             {
-                if (hit.gameObject == null) continue;
-                AreaIcon icon = hit.gameObject.GetComponentInParent<AreaIcon>();
+                AreaIcon icon = hit.GetComponentInParent<AreaIcon>();
                 // Only what's on top counts: an icon behind an open area panel (under an item you right-click in its
                 // requirements) isn't picked. The first small piece of UI that isn't an icon stops the look further down.
-                if (icon == null && (ui == null || !hit.gameObject.transform.IsChildOf(ui.transform)) && !Huge(hit.gameObject)) break;
+                if (icon == null && (ui == null || !hit.transform.IsChildOf(ui.transform)) && !Huge(hit)) break;
                 if (icon == null || icon.Data == null) continue;
                 var type = icon.Data.Template.Type;
                 HideoutArea area = Areas().FirstOrDefault(a => a.Data != null && a.Data.Template.Type == type);
@@ -1071,7 +1059,7 @@ namespace HideoutInteriors
             return Vector2.Distance(at, new Vector2(v.x * Screen.width, v.y * Screen.height)) < Screen.height * .12f;
         }
 
-        private static readonly Vector3[] corners = new Vector3[4];
+        private static readonly Il2CppStructArray<Vector3> corners = new Il2CppStructArray<Vector3>(4);
 
         // A screen-sized piece of UI (a backdrop that catches clicks), not a button.
         private static bool Huge(GameObject go)

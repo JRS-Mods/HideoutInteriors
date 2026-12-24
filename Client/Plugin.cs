@@ -1,7 +1,9 @@
 using System;
 using BepInEx;
 using BepInEx.Logging;
-using HarmonyLib;
+using BepInEx.Unity.IL2CPP;
+using SPTushonka.Reflection.Il2Cpp;
+using UnityEngine;
 
 namespace HideoutInteriors
 {
@@ -13,30 +15,35 @@ namespace HideoutInteriors
     [BepInPlugin(Id, "JRS-HideoutInteriors", Version)]
     // Loaded after Fika where it's installed, so the co-op link finds it.
     [BepInDependency("com.fika.core", BepInDependency.DependencyFlags.SoftDependency)]
-    public sealed class Plugin : BaseUnityPlugin
+    public sealed class Plugin : BasePlugin
     {
         public const string Id = "jrs.hideoutinteriors";
-        public const string Version = "1.2.0";
-        internal static ManualLogSource Log;
+        public const string Version = "2.0.0";
+        internal static new ManualLogSource Log;
         internal static string Folder;
-        private Harmony harmony;
 
-        private void Awake()
+        public override void Load()
         {
-            Log = Logger;
-            // OnGUI draws with GUI only (no GUILayout): its layout pass, run every frame everywhere, isn't needed.
-            useGUILayout = false;
-            Folder = System.IO.Path.GetDirectoryName(Info.Location);
+            Log = base.Log;
+            Folder = System.IO.Path.GetDirectoryName(typeof(Plugin).Assembly.Location);
+            Il2CppInjection.RegisterAll(typeof(Plugin).Assembly, Log);
             Interiors.Bind(Config);
-            harmony = new Harmony(Id);
-            try { Interiors.Patch(harmony); }
-            catch (Exception e) { Logger.LogWarning("Decor mode's keys couldn't be set up (Escape may leave the hideout): " + e.Message); }
+            Interiors.Patch();
             Interiors.LoadLink();
-            Logger.LogInfo($"Hideout Interiors {Version} loaded.");
+            Runner runner = AddComponent<Runner>();
+            // OnGUI draws with GUI only (no GUILayout): its layout pass, run every frame everywhere, isn't needed.
+            runner.useGUILayout = false;
+            Log.LogInfo($"Hideout Interiors {Version} loaded.");
 #if SELFTEST
-            Interiors.SelfTestStart(this);
+            Interiors.SelfTestStart(runner);
 #endif
         }
+    }
+
+    /// <summary>The plugin's frames: a BepInEx 6 plugin isn't a component itself.</summary>
+    internal sealed class Runner : MonoBehaviour
+    {
+        public Runner(IntPtr pointer) : base(pointer) { }
 
         private void Update()
         {
@@ -49,7 +56,5 @@ namespace HideoutInteriors
 
         // What a click or the use key would do to the poster, screen or computer pointed at.
         private void OnGUI() => Interiors.QuickGui();
-
-        private void OnDestroy() => harmony?.UnpatchSelf();
     }
 }

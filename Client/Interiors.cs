@@ -6,8 +6,7 @@ using BepInEx.Configuration;
 using Comfort.Common;
 using EFT;
 using EFT.Hideout;
-using HarmonyLib;
-using Newtonsoft.Json;
+using Il2CppInterop.Runtime;
 using UnityEngine;
 
 namespace HideoutInteriors
@@ -44,20 +43,6 @@ namespace HideoutInteriors
             BindDecor(config);
             Fixed = config.Bind("General", "Areas things never join", "EmergencyWall",
                 "Areas (by type, comma-separated) that what you put down never joins on its own. The emergency wall's zone holds a whole room.");
-        }
-
-        internal static void Patch(Harmony harmony)
-        {
-            try
-            {
-                var show = AccessTools.GetDeclaredMethods(typeof(HideoutScreenRear))
-                    .FirstOrDefault(m => m.Name == "Show" && m.GetParameters().Length >= 2 && m.GetParameters()[1].ParameterType == typeof(HideoutPlayerOwner));
-                if (show == null) throw new MissingMethodException(nameof(HideoutScreenRear), "Show(AreaData[], HideoutPlayerOwner, ...)");
-                harmony.Patch(show, prefix: new HarmonyMethod(typeof(Interiors), nameof(ScreenShown)));
-                screenHooked = true;
-            }
-            catch (Exception e) { Plugin.Log.LogWarning("The hideout's screen can't be hooked, so it's looked for every couple of seconds instead: " + e.Message); }
-            PatchDecor(harmony);
         }
 
         private static void ScreenShown(HideoutScreenRear __instance, HideoutPlayerOwner playerOwner)
@@ -180,7 +165,7 @@ namespace HideoutInteriors
 
         private static string Key(HideoutArea area)
         {
-            if (ReferenceEquals(area, null)) return null;
+            if (area is null) return null;
             int id = area.GetInstanceID();
             if (areaKeys.TryGetValue(id, out string known)) return known;
             string key;
@@ -209,16 +194,16 @@ namespace HideoutInteriors
                 if (!string.IsNullOrEmpty(id) && Decorating.Value)
                 {
                     string items = KeptIn("items", id), decor = KeptIn("decor", id);
-                    if (File.Exists(items)) snapshot.Items = JsonConvert.DeserializeObject<Dictionary<string, ItemPlacement>>(File.ReadAllText(items)) ?? snapshot.Items;
+                    if (File.Exists(items)) snapshot.Items = Json.Read<Dictionary<string, ItemPlacement>>(File.ReadAllText(items)) ?? snapshot.Items;
                     // As LoadItems reads them: 1.4.0 files kept a thing with its own area or in the hideout.
                     foreach (var entry in snapshot.Items)
                         if (entry.Value != null && entry.Value.Owner == null) entry.Value.Owner = entry.Value.WithArea ? AreaTypeOf(entry.Key) : "";
-                    if (File.Exists(decor)) snapshot.Decor = JsonConvert.DeserializeObject<Dictionary<string, DecorRecord>>(File.ReadAllText(decor)) ?? snapshot.Decor;
+                    if (File.Exists(decor)) snapshot.Decor = Json.Read<Dictionary<string, DecorRecord>>(File.ReadAllText(decor)) ?? snapshot.Decor;
                 }
             }
             catch (Exception e) { Plugin.Log.LogError("Couldn't read the hideout's things for a raid: " + e); }
             Plugin.Log.LogInfo($"Hideout for a raid: {snapshot.Items.Count} thing(s) moved or hidden, {snapshot.Decor.Count} decoration(s).");
-            return JsonConvert.SerializeObject(snapshot);
+            return Json.Write(snapshot);
         }
 
         /// <summary>
@@ -229,7 +214,7 @@ namespace HideoutInteriors
         {
             try
             {
-                Snapshot snapshot = string.IsNullOrEmpty(json) ? new Snapshot() : JsonConvert.DeserializeObject<Snapshot>(json) ?? new Snapshot();
+                Snapshot snapshot = string.IsNullOrEmpty(json) ? new Snapshot() : Json.Read<Snapshot>(json) ?? new Snapshot();
                 GameObject found = GameObject.Find("STYLE");
                 if (found == null) { Plugin.Log.LogWarning("No hideout in this raid's scene to put the things into."); return; }
                 // Put in once already this raid (this mod's own look found the hideout first, or the host's layout came
@@ -277,8 +262,8 @@ namespace HideoutInteriors
             if (!screenHooked && (owner == null || rear == null) && Time.unscaledTime >= nextOwner)
             {
                 nextOwner = Time.unscaledTime + 2;
-                if (owner == null) owner = UnityEngine.Object.FindObjectOfType<HideoutPlayerOwner>();
-                if (rear == null) rear = UnityEngine.Object.FindObjectOfType<HideoutScreenRear>(true);
+                if (owner == null) owner = UnityEngine.Object.FindAnyObjectByType<HideoutPlayerOwner>();
+                if (rear == null) rear = UnityEngine.Object.FindAnyObjectByType(Il2CppType.Of<HideoutScreenRear>(), FindObjectsInactive.Include)?.TryCast<HideoutScreenRear>();
             }
             if (owner == null || owner.FirstPersonMode) return false;
             return rear != null && rear.isActiveAndEnabled;

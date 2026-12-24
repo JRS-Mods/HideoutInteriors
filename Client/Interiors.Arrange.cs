@@ -241,7 +241,7 @@ namespace HideoutInteriors
             int moved = 0;
             foreach (var (t, b) in list)
             {
-                int count = Physics.RaycastNonAlloc(b.center, Vector3.down, rayHits, 12, ~0, QueryTriggerInteraction.Ignore);
+                int count = CastRay(new Ray(b.center, Vector3.down), 12);
                 float best = float.MaxValue, surface = 0;
                 for (int i = 0; i < count; i++)
                 {

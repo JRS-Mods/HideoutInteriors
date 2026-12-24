@@ -3,7 +3,6 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using BepInEx.Configuration;
-using Newtonsoft.Json;
 using UnityEngine;
 
 namespace HideoutInteriors
@@ -80,7 +79,7 @@ namespace HideoutInteriors
             // Every screen canvas the game has up (the overview's, the menu bar along the bottom, the version line).
             photoHost = HostCanvas();
             photoCanvases.Clear();
-            foreach (Canvas c in UnityEngine.Object.FindObjectsOfType<Canvas>())
+            foreach (Canvas c in UnityEngine.Object.FindObjectsByType<Canvas>())
                 if (c != null && c.isRootCanvas && c.enabled && c.renderMode != RenderMode.WorldSpace) { c.enabled = false; photoCanvases.Add(c); }
             ModeButtons();
             EFT.Communications.NotificationManager.DisplayMessageNotification(
@@ -197,7 +196,7 @@ namespace HideoutInteriors
             {
                 if (file != null && File.Exists(file))
                 {
-                    CameraSpot[] kept = JsonConvert.DeserializeObject<CameraSpot[]>(File.ReadAllText(file));
+                    CameraSpot[] kept = Json.Read<CameraSpot[]>(File.ReadAllText(file));
                     for (int i = 0; kept != null && i < kept.Length && i < 9; i++)
                         if (kept[i]?.Position?.Length == 3) spots[i] = kept[i];
                 }
@@ -209,7 +208,7 @@ namespace HideoutInteriors
         private static void SaveSpots()
         {
             if (spotsFile == null) return;
-            try { File.WriteAllText(spotsFile, JsonConvert.SerializeObject(Spots(), Formatting.Indented)); }
+            try { File.WriteAllText(spotsFile, Json.Write(Spots(), true)); }
             catch (Exception e) { Plugin.Log.LogWarning($"Couldn't save {spotsFile}: {e.Message}"); }
         }
 

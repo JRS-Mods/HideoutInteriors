@@ -8,8 +8,6 @@ using System.Linq;
 using Comfort.Common;
 using EFT;
 using EFT.Hideout;
-using HarmonyLib;
-using Newtonsoft.Json;
 using EFT.Interactive;
 using JsonType;
 using UnityEngine;
@@ -150,10 +148,10 @@ namespace HideoutInteriors
                 yield return Wait(1);
             }
             Note($"The main menu is up after {Time.realtimeSinceStartup - began:0} s.");
-            Check("the Fika link loaded (Fika is installed)", link != null || !BepInEx.Bootstrap.Chainloader.PluginInfos.ContainsKey(FikaId));
+            Check("the Fika link loaded (Fika is installed)", link != null || !BepInEx.Unity.IL2CPP.IL2CPPChainloader.Instance.Plugins.ContainsKey(FikaId));
             yield return Wait(6);
             TarkovApplication.Exist(out TarkovApplication app);
-            AccessTools.Method(typeof(MainMenuShowOperation), "method_24").Invoke(Traverse.Create(app).Field<MainMenuShowOperation>("_menuOperation").Value, new object[] { null });
+            app._menuOperation.OpenHideoutAtMainPointSync();
             float asked = Time.realtimeSinceStartup;
             while (!(Singleton<GameWorld>.Instance is HideoutGameWorld && EFT.UI.Screens.EftScreenManager.Instance.CheckCurrentScreen(EFT.UI.Screens.EEftScreenType.Hideout)))
             {
@@ -646,9 +644,9 @@ namespace HideoutInteriors
                     $"{shownBefore.Values.Sum()} part(s) showing before");
                 Check("and forgotten, in the file too", slotHolders.All(h => !itemLayout.ContainsKey(h.key) && !File.ReadAllText(itemsFile).Contains(h.key.Replace("\\", "\\\\"))));
                 // A layout saved with them hidden doesn't hide them again.
-                Snapshot old = JsonConvert.DeserializeObject<Snapshot>(StateNow());
+                Snapshot old = Json.Read<Snapshot>(StateNow());
                 foreach (var h in slotHolders) old.Items[h.key] = new ItemPlacement { Owner = "", Position = new[] { 0f, -50f, 0f }, Rotation = new[] { 0f, 0f, 0f, 1f }, Hidden = true };
-                ApplyState(JsonConvert.SerializeObject(old));
+                ApplyState(Json.Write(old));
                 Check("an old layout loaded leaves them as the game has them", slotHolders.All(h => !itemLayout.ContainsKey(h.key) && !hiddenParts.ContainsKey(h.holder) && h.holder.position.y > -40));
             });
             // A look at each: what holds them on the level that's showing (the area itself if that's empty).
@@ -758,7 +756,7 @@ namespace HideoutInteriors
             // ---- what a raid would get --------------------------------------------------------------------------
             Step("raid snapshot", () =>
             {
-                Snapshot snap = JsonConvert.DeserializeObject<Snapshot>(RaidSnapshot());
+                Snapshot snap = Json.Read<Snapshot>(RaidSnapshot());
                 Check("the raid snapshot is what's kept", snap.Decor.Count == decorLayout.Count && snap.Items.Count == itemLayout.Count, $"{snap.Items.Count} thing(s), {snap.Decor.Count} decoration(s)");
             });
 

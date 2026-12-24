@@ -6,6 +6,7 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.RegularExpressions;
 using BepInEx.Configuration;
+using Il2CppInterop.Runtime;
 using UnityEngine;
 using UnityEngine.Networking;
 using UnityEngine.Video;
@@ -168,7 +169,7 @@ namespace HideoutInteriors
             try
             {
                 Directory.CreateDirectory(MediaFolder);
-                System.Diagnostics.Process.Start(MediaFolder);
+                System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(MediaFolder) { UseShellExecute = true });
             }
             catch (Exception e) { Plugin.Log.LogWarning("Couldn't open the media folder: " + e.Message); }
             EFT.Communications.NotificationManager.DisplayMessageNotification("Put pictures (.png, .jpg) and videos (.mp4, .webm) in BepInEx/plugins/HideoutInteriors/media: they show in the Media tab and in every poster's and screen's LIBRARY.");
@@ -198,7 +199,7 @@ namespace HideoutInteriors
             back.name = "Back";
             back.transform.SetParent(root.transform, false);
             back.GetComponent<MeshRenderer>().sharedMaterial = FrameMaterial(screen);
-            var face = new GameObject("Face", typeof(MeshFilter), typeof(MeshRenderer));
+            var face = new GameObject("Face", Il2CppType.Of<MeshFilter>(), Il2CppType.Of<MeshRenderer>());
             face.transform.SetParent(root.transform, false);
             face.GetComponent<MeshFilter>().sharedMesh = FrontQuad();
             face.GetComponent<MeshRenderer>().sharedMaterial = FrameMaterial(screen);
@@ -981,7 +982,7 @@ namespace HideoutInteriors
             Camera camera = ViewCamera();
             if (camera == null) return false;
             Ray ray = MouseRay(camera);
-            int count = Physics.RaycastNonAlloc(ray, rayHits, 300, ~0, QueryTriggerInteraction.Ignore);
+            int count = CastRay(ray, 300);
             Array.Sort(rayHits, 0, count, HitDistance.Instance);
             RaycastHit? surface = null;
             for (int i = 0; i < count; i++)
